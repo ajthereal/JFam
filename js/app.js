@@ -77,7 +77,7 @@
   }
   function markReading() {
     U.$$('.sticker[data-part], .verse[data-part]').forEach(function (el) { el.classList.toggle('reading', SP.on && el.getAttribute('data-part') === (SP.parts[SP.idx] || {}).key); });
-    var r = U.$('.sticker.reading, .verse.reading'); if (r && r.scrollIntoView) { try { r.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }
+    var r = U.$('.sticker.reading, .verse.reading'); if (r && r.scrollIntoView) { try { r.scrollIntoView({ block: 'center', behavior: window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } catch (e) {} }
   }
   // Reads the parts one after another with a short pause between them, and lights up the part being read.
   function listen(parts) {
@@ -257,7 +257,7 @@
     else body = '<span class="tag">' + av(S.byId[x.taken.d.m], 'sm') + ' ' + esc(name(x.taken.d.m)) + '</span>';
     return '<div class="tile ' + st + (ny ? ' again' : '') + '" id="q-' + esc(q.id) + '"><div class="pic" aria-hidden="true">' + esc(q.emoji || '⭐') + '</div>' +
       '<button class="ttl" data-a="hear" data-t="' + esc(q.title) + '" aria-label="Hear it: ' + esc(q.title) + '">' + esc(q.title) + '</button>' +
-      (ny ? '<div class="small" style="font-weight:800;color:var(--no)">Try again 🔄</div>' : '') + body + '</div>';
+      (ny ? '<div class="small" style="font-weight:800;color:var(--no-ink)">Try again 🔄</div>' : '') + body + '</div>';
   }
   function questList(m, forParent) {
     var list = JF.questsFor(S, m, S.today), sm = !forParent && simple(m);
@@ -430,7 +430,7 @@
       if (e.d.text) extra.push(e.d.text);
       return '<div class="doneitem">' + av(S.byId[e.d.m], 'sm') + '<div class="grow"><div class="t">' + esc(e.d.emoji || '') + ' ' + esc(e.d.title) + '</div><div class="s">' + esc(name(e.d.m)) + ' · ' + esc(clock(e.ts)) + ' · ' + coin(e.d.c) + (extra.length ? '<br>' + esc(extra.join(' · ')) : '') + '</div></div><button class="btn sm no" data-a="reject" data-e="' + esc(e.id) + '">Not yet</button></div>';
     }).join('') + (done.length > 6 && !V.allDone ? '<button class="btn alt wide" data-a="alldone" style="margin-top:8px">Show all ' + done.length + '</button>' : '') +
-      back.map(function (e) { return '<div class="doneitem" style="opacity:.8">' + av(S.byId[e.d.m], 'sm') + '<div class="grow"><div class="t">' + esc(e.d.emoji || '') + ' ' + esc(e.d.title) + '</div><div class="s">' + esc(name(e.d.m)) + ' · sent back' + (e.why && e.why !== 'Undone' ? ', ' + esc(e.why) : '') + '</div></div><span class="tag no2">Not yet</span></div>'; }).join('') : '<div class="empty">Nothing done yet today.</div>') + '</div>';
+      back.map(function (e) { return '<div class="doneitem" style="opacity:1">' + av(S.byId[e.d.m], 'sm') + '<div class="grow"><div class="t">' + esc(e.d.emoji || '') + ' ' + esc(e.d.title) + '</div><div class="s">' + esc(name(e.d.m)) + ' · sent back' + (e.why && e.why !== 'Undone' ? ', ' + esc(e.why) : '') + '</div></div><span class="tag no2">Not yet</span></div>'; }).join('') : '<div class="empty">Nothing done yet today.</div>') + '</div>';
     var thanks = '';
     var tl = S.dones.filter(function (e) { return e.st === 'ok' && e.d.thanks && e.d.thanks.length && (e.d.day === S.today || e.d.day === JF.addDays(S.today, -1)); }).sort(function (a, b) { return b.ts - a.ts; });
     if (tl.length) thanks = '<div class="sec"><h2>Thank You, Jesus, for…</h2></div><div class="card">' + tl.map(function (e) {
