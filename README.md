@@ -10,6 +10,7 @@ Live: https://ajthereal.github.io/JFam/
 - Data lives in the HQ Data Google Sheet, tab `jflog`, through the same Apps Script web app as HQ and Worship. No new script to set up.
 - `jflog` is an append-only log (id, ts, by, k, d). Nothing is ever edited or deleted there; the app rebuilds the current state from it.
 - Each device keeps its own copy and syncs every minute, when opened and after every change. Rows a device writes stay "to sync" until a read shows them in the Sheet, so two devices saving at the same moment never lose anything.
+- The PIN only keeps the kids out of the parent buttons. It is not strong security.
 - No names, photos or family data in this repo. It is public.
 
 ## Files
