@@ -19,3 +19,5 @@ Live: https://ajthereal.github.io/JFam/
 - `js/store.js` device storage, connection and sync.
 - `js/ui.js` sheets, toasts, sound, confetti.
 - `js/app.js` screens and actions.
+
+- `js/plan-dec2026.js` the December Bible plan (public domain WEB text, both reading versions). Loaded as a script, used by the Bible time screens.

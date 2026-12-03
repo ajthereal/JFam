@@ -7,7 +7,7 @@ The repo is public: never put names, birthdays, photos, tokens or any family dat
 - All UI text in English, short and plain, kid-friendly. No AI-sounding copy, no colon setups.
 - Never fail silently: anything that can fail says why in plain words.
 - `jflog` is append-only. Never write code that edits or removes rows; changes are new events, deletes are `del: 1` records.
-- Kids must not be able to approve their own quests: approvals only in a parent profile, parents protected by a PIN (stored hashed).
+- Kids' quests count at once; only a parent profile can mark Not yet or approve rewards, and parent actions on a kid's device need the parent PIN (stored hashed).
 - Tap targets at least 44 px, safe areas respected, works on iPhone portrait and iPad portrait and landscape.
 - Run `node tests/core.test.js` before pushing.
 - Small commits with plain messages.
