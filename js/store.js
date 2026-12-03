@@ -4,13 +4,16 @@
 (function () {
   'use strict';
   var JF = window.JF, TAB = 'jflog';
-  var K = { log: 'jf-log', pend: 'jf-pend', conn: 'jf-conn', me: 'jf-me', unlock: 'jf-unlock', demo: 'jf-demo', seen: 'jf-seen' };
-  var ST = window.ST = { log: [], pend: {}, conn: null, me: '', demo: false, sync: { state: 'idle', msg: '', at: 0 }, subs: [], seen: {} };
+  var K = { log: 'jf-log', pend: 'jf-pend', conn: 'jf-conn', me: 'jf-me', owner: 'jf-owner', unlock: 'jf-unlock', demo: 'jf-demo', seen: 'jf-seen' };
+  var IDLE_MS = 10 * 6e4; // parent mode closes after 10 minutes without a tap
+  var URL_RE = /^https:\/\/script\.google(usercontent)?\.com\//;
+  var ST = window.ST = { log: [], pend: {}, conn: null, me: '', owner: '', demo: false, legacy: false, storeErr: '', sync: { state: 'idle', msg: '', at: 0 }, subs: [], seen: {} };
+  ST.URL_RE = URL_RE;
 
   function get(k, def) { try { var v = localStorage.getItem(k); return v == null ? def : JSON.parse(v); } catch (e) { return def; } }
   function put(k, v) {
-    try { localStorage.setItem(k, JSON.stringify(v)); return true; }
-    catch (e) { ST.sync.storeErr = 'This device is out of storage space, so new changes may not be kept. Sync to the Sheet keeps them safe.'; return false; }
+    try { localStorage.setItem(k, JSON.stringify(v)); if (ST.storeErr) ST.storeErr = ''; return true; }
+    catch (e) { ST.storeErr = 'This device is out of storage space, so new changes may not be kept. Syncing keeps them safe.'; return false; }
   }
   ST.get = get; ST.put = put;
 
@@ -21,13 +24,15 @@
     ST.log = rows.map(JF.parseRow).filter(Boolean);
     ST.pend = get(K.pend, {}) || {};
     ST.me = get(K.me, '') || '';
+    ST.owner = get(K.owner, '') || '';
     ST.seen = get(K.seen, {}) || {};
   };
   function saveLog() { put(ST.demo ? K.demo + '-log' : K.log, ST.log.map(JF.toRow)); if (!ST.demo) put(K.pend, ST.pend); }
   ST.saveSeen = function () { put(K.seen, ST.seen); };
 
   ST.on = function (fn) { ST.subs.push(fn); };
-  function emit() { ST.subs.forEach(function (f) { try { f(); } catch (e) { console.error(e); } }); }
+  // src is 'sync' when the change came from the network, so the screen can wait while someone is typing.
+  function emit(src) { ST.subs.forEach(function (f) { try { f(src); } catch (e) { console.error(e); } }); }
   ST.emit = emit;
 
   /* ---------- writing ---------- */
@@ -42,8 +47,17 @@
 
   /* ---------- who is using this device ---------- */
   ST.setMe = function (id) { ST.me = id || ''; put(K.me, ST.me); emit(); };
-  ST.unlocked = function (id) { var u = get(K.unlock, {}) || {}; return u[id] && Date.now() - u[id] < 12 * 36e5; };
+  // The member this device belongs to. When set, the app opens straight to them.
+  ST.setOwner = function (id) { ST.owner = id || ''; put(K.owner, ST.owner); emit(); };
+  ST.unlocked = function (id) { var u = get(K.unlock, {}) || {}; return !!(u[id] && Date.now() - u[id] < IDLE_MS); };
   ST.unlock = function (id) { var u = get(K.unlock, {}) || {}; u[id] = Date.now(); put(K.unlock, u); };
+  // Every tap keeps an open parent session alive; 10 idle minutes close it.
+  ST.touch = function () {
+    var u = get(K.unlock, null); if (!u) return;
+    var now = Date.now(), changed = false;
+    for (var id in u) { if (now - u[id] < IDLE_MS) { u[id] = now; changed = true; } }
+    if (changed) put(K.unlock, u);
+  };
   ST.lock = function () { put(K.unlock, {}); };
   ST.hashPin = function (mid, pin) {
     var txt = 'jfam|' + mid + '|' + pin;
@@ -58,18 +72,31 @@
   };
 
   /* ---------- connection ---------- */
-  ST.connLink = function () {
+  ST.connLink = function (me) {
     if (!ST.conn) return '';
-    return location.origin + location.pathname + '#connect=' + encodeURIComponent(btoa(JSON.stringify({ url: ST.conn.url, token: ST.conn.token })));
+    var o = { url: ST.conn.url, token: ST.conn.token }; if (me) o.me = me;
+    return location.origin + location.pathname + '#connect=' + encodeURIComponent(btoa(JSON.stringify(o)));
   };
+  // Reads a connect link from the address. The address is always cleared afterwards.
+  // Returns {} for nothing, {err} for a bad link, {ok} when applied, {ask: conn} when it points
+  // to a different Sheet script than the one this device already uses (the screen asks first).
   ST.readHash = function () {
     var m = /[#&]connect=([^&]+)/.exec(location.hash || '');
-    if (!m) return '';
-    try {
-      var j = JSON.parse(atob(decodeURIComponent(m[1])));
-      if (j && /^https:\/\//.test(j.url || '') && j.token) { ST.setConn(j.url, j.token, true); return 'ok'; }
-      return 'That connect link is incomplete. Paste the address and code from HQ instead.';
-    } catch (e) { return 'That connect link is damaged. Paste the address and code from HQ instead.'; }
+    if (!m) return {};
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    var j;
+    try { j = JSON.parse(atob(decodeURIComponent(m[1]))); }
+    catch (e) { return { err: 'That connect link is damaged. Paste the address and code from HQ instead.' }; }
+    if (!j || !j.url || !j.token) return { err: 'That connect link is incomplete. Paste the address and code from HQ instead.' };
+    if (!URL_RE.test(String(j.url))) return { err: 'That connect link does not point to an Apps Script address, so it was ignored.' };
+    var c = { url: String(j.url), token: String(j.token), me: j.me ? String(j.me) : '' };
+    if (ST.conn && (ST.conn.url !== c.url || ST.conn.token !== c.token)) return { ask: c };
+    ST.applyConn(c);
+    return { ok: true };
+  };
+  ST.applyConn = function (c) {
+    ST.setConn(c.url, c.token, true);
+    if (c.me) { ST.owner = c.me; put(K.owner, ST.owner); ST.me = c.me; put(K.me, ST.me); }
   };
   ST.setConn = function (url, token, quiet) {
     url = String(url || '').trim(); token = String(token || '').trim();
@@ -118,37 +145,50 @@
     if (k === 'http') return 'Your Sheet answered with error ' + err.status + '. Changes are saved on this device and will sync later.';
     if (k === 'empty-refused') return 'Your Sheet refused to save an empty list, so nothing was lost there.';
     if (k === 'bad-request') return 'Your Sheet did not understand the save. Nothing was lost on this device.';
-    return 'Sync failed' + (err && err.message ? ': ' + err.message : '') + '. Changes are saved on this device.';
+    return 'Sync did not work' + (err && err.message ? ' (' + err.message + ')' : '') + '. Changes are saved on this device.';
   }
   var busy = false, again = false, timer = null;
   function soon() { if (!ST.conn) return; clearTimeout(timer); timer = setTimeout(ST.syncNow, 1200); }
   ST.pendingCount = function () { return Object.keys(ST.pend).length; };
+  ST.legacyMsg = 'Using the old save method. Ask Dad to update the Sheet script.';
+  // Sends only rows the Sheet does not have yet. An old script answers bad-request to this (it has no name or rows),
+  // and nothing is overwritten; then we fall back once to the old full write for this session.
+  function send(missing) {
+    if (!ST.legacy) {
+      return call({ post: { token: ST.conn.token, action: 'jfappend', tab: TAB, add: missing.map(JF.toRow) } }).catch(function (err) {
+        if (err && err.kind === 'bad-request') { ST.legacy = true; return fullWrite(); }
+        throw err;
+      });
+    }
+    return fullWrite();
+  }
+  function fullWrite() { return call({ post: { token: ST.conn.token, name: TAB, rows: ST.log.map(JF.toRow) } }); }
   ST.syncNow = function (verify) {
     if (!ST.conn || ST.demo) return Promise.resolve();
     if (busy) { again = true; return Promise.resolve(); }
-    busy = true; ST.sync.state = 'busy'; emit();
+    busy = true; ST.sync.state = 'busy'; emit('sync');
     var wrote = false;
     return call({}).then(function (j) {
       var server = (j.rows || []).map(JF.parseRow).filter(Boolean);
       var have = {}; server.forEach(function (e) { have[e.id] = 1; });
       Object.keys(ST.pend).forEach(function (id) { if (have[id]) delete ST.pend[id]; });
-      var missing = ST.log.filter(function (e) { return !have[e.id]; });
+      var missing = ST.log.filter(function (e) { return !have[e.id] && !e.raw; });
       ST.log = JF.merge(ST.log, server);
       saveLog();
       if (!missing.length) return;
       wrote = true;
-      return call({ post: { token: ST.conn.token, name: TAB, rows: ST.log.map(JF.toRow) } });
+      return send(missing);
     }).then(function () {
       busy = false;
       ST.sync = { state: 'ok', msg: '', at: Date.now() };
-      emit();
+      emit('sync');
       // After a write, read once more to confirm our rows are there (another device may have saved at the same moment).
       if (wrote && !verify) return ST.syncNow(true);
       if (again) { again = false; return ST.syncNow(); }
     }, function (err) {
       busy = false;
       ST.sync = { state: 'err', msg: why(err), at: ST.sync.at || 0, kind: err && err.kind };
-      emit();
+      emit('sync');
     });
   };
   // Keep in step: when the app comes back to the front, when back online, and every minute while open.
