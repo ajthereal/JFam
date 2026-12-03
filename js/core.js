@@ -1,8 +1,9 @@
 /* JFam core: pure logic, no DOM. Works in the browser (window.JF) and in Node (module.exports).
    All data is one append-only log of events {id, ts, by, k, d}. State is rebuilt from it.
    k = 'rec'   upsert of a record: d = {t, id, ...fields, del}. Latest ts wins per t+id.
-   k = 'done'  a quest was done: d = {q, m, day, c, title, emoji, ok}
-   k = 'rev'   a parent reviewed a done or a buy: d = {e, ok, why}
+   k = 'done'  a quest was done: d = {q, m, day, c, title, emoji, thanks, text}. It counts at once.
+   k = 'rev'   a review of a done, a bible event or a buy: d = {e, ok, why}. ok 0 on a done is a parent's "Not yet" (or a kid's own undo, why 'Undone', only valid for one minute)
+   k = 'bible' a Bible time tap: d = {m, day, plan, what: 'read'|'pray'|'note', note}
    k = 'bonus' coins given or taken: d = {m, c, why}
    k = 'buy'   a kid bought a reward: d = {r, m, c, title, emoji}
    k = 'give'  a parent handed over a bought reward: d = {e}
@@ -60,6 +61,50 @@
   JF.PARTS = ['morning', 'day', 'evening'];
   JF.part = function (p) { return JF.PARTS.indexOf(p) >= 0 ? p : 'day'; };
 
+  /* ---------- kids: age, reading version, simple mode ---------- */
+  JF.ageOn = function (bday, day) {
+    if (!bday || !/^\d{4}-\d{2}-\d{2}/.test(String(bday))) return null;
+    var y = +day.slice(0, 4) - +String(bday).slice(0, 4);
+    if (day.slice(5) < JF.bdayIn(bday, +day.slice(0, 4)).slice(5)) y--;
+    return y;
+  };
+  // 'older' (reads the passage) or 'younger' (listens). A parent can set it; otherwise age 8 and up is older.
+  JF.readVer = function (m, day) {
+    if (m && (m.read === 'older' || m.read === 'younger')) return m.read;
+    var a = m && JF.ageOn(m.bday, day || JF.dayOf());
+    return a != null && a < 8 ? 'younger' : 'older';
+  };
+  // Simple mode: picture tiles, stars, no levels and no money. A parent can force it on or off, otherwise it follows the little-kid reading version.
+  JF.simple = function (m, day) {
+    if (m && (m.simple === 1 || m.simple === '1')) return true;
+    if (m && (m.simple === 0 || m.simple === '0')) return false;
+    return JF.readVer(m, day) === 'younger';
+  };
+
+  /* ---------- Bible plan ---------- */
+  JF.BIBLE_COINS = { read: 5, pray: 5 };
+  JF.UNDO_MS = 60000; // a kid can take back a tap for one minute
+  JF.canUndo = function (e, now) { return (now == null ? Date.now() : now) - e.ts <= JF.UNDO_MS; };
+  JF.plans = {};
+  JF.setPlan = function (p) { if (p && p.id && p.days && p.days.length) JF.plans[p.id] = p; };
+  JF.plan = function (id) { return JF.plans[id || 'dec2026'] || null; };
+  // The plan day for a date. Outside the plan it gives the nearest day, with state 'before' or 'after'.
+  JF.planDay = function (plan, day) {
+    if (!plan || !plan.days || !plan.days.length) return null;
+    var state = day < plan.from ? 'before' : day > plan.to ? 'after' : 'in';
+    var want = state === 'before' ? plan.from : state === 'after' ? plan.to : day, i = -1;
+    plan.days.forEach(function (d, n) { if (d.day === want) i = n; });
+    if (i < 0) { i = state === 'after' ? plan.days.length - 1 : 0; }
+    return { state: state, i: i, day: plan.days[i].day, d: plan.days[i] };
+  };
+  // This week's verse (Sunday to Saturday): the key verse of the Sunday that starts the week, or of the first plan day.
+  JF.weekVerse = function (plan, day) {
+    if (!plan || day < plan.from || day > plan.to) return null;
+    var sun = JF.addDays(day, -(JF.isoDow(day) % 7));
+    var pd = JF.planDay(plan, sun < plan.from ? plan.from : sun);
+    return pd && pd.d.verse ? { ref: pd.d.verse.ref, t: pd.d.verse.t } : null;
+  };
+
   /* ---------- log ---------- */
   function hash(str) { var h = 5381; for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
   // A row that cannot be understood is kept as it came (raw), never dropped, so a full write can never erase it.
@@ -106,7 +151,10 @@
     { id: 'shop', e: '🛍️', t: 'First treat', h: 'Buy something in the shop' },
     { id: 'saver', e: '🐷', t: 'Saver', h: 'Reach a savings goal' },
     { id: 'l5', e: '🛡️', t: 'Level 5', h: 'Reach level 5' },
-    { id: 'l10', e: '👑', t: 'Level 10', h: 'Reach level 10' }
+    { id: 'l10', e: '👑', t: 'Level 10', h: 'Reach level 10' },
+    { id: 'b7', e: '📖', t: '7 Bible days', h: 'Bible time 7 days in a row' },
+    { id: 'b14', e: '🕊️', t: '14 Bible days', h: 'Bible time 14 days in a row' },
+    { id: 'b31', e: '🌟', t: 'All 31 days', h: 'Finish every day of the December plan' }
   ];
 
   /* ---------- quests ---------- */
@@ -135,7 +183,7 @@
   /* ---------- build state ---------- */
   JF.build = function (log, today) {
     today = today || JF.dayOf();
-    var S = { recs: {}, dones: [], buys: [], bonuses: [], cash: [], revs: {}, gives: {}, today: today };
+    var S = { recs: {}, dones: [], buys: [], bonuses: [], cash: [], bibles: [], revs: {}, gives: {}, today: today };
     ['member', 'quest', 'reward', 'ev', 'item', 'fgoal', 'goal', 'pray', 'set'].forEach(function (t) { S.recs[t] = {}; });
     var recTs = {};
     JF.sortLog(log).forEach(function (e) {
@@ -155,6 +203,7 @@
       else if (e.k === 'buy') S.buys.push(e);
       else if (e.k === 'give') S.gives[d.e] = e;
       else if (e.k === 'cash') S.cash.push(e);
+      else if (e.k === 'bible') S.bibles.push(e);
     });
     function live(t) { var o = S.recs[t], a = []; for (var id in o) if (!o[id].del) a.push(o[id]); return a; }
     S.members = live('member').sort(function (a, b) { return (a.role === b.role ? 0 : a.role === 'parent' ? -1 : 1) || (a.ord || 0) - (b.ord || 0) || String(a.bday || '').localeCompare(String(b.bday || '')); });
@@ -172,11 +221,18 @@
     S.byId = {}; S.members.forEach(function (m) { S.byId[m.id] = m; });
     for (var mid in S.recs.member) if (!S.byId[mid]) S.byId[mid] = S.recs.member[mid];
 
-    // status of each done: wait / ok / no
-    S.dones.forEach(function (e) {
+    // A kid's own undo only counts for one minute. After that the quest stays done.
+    function review(e) {
       var r = S.revs[e.id];
-      e.st = r ? (r.d.ok ? 'ok' : 'no') : (e.d.ok ? 'ok' : 'wait');
+      if (r && !r.d.ok && r.d.why === 'Undone' && r.ts - e.ts > JF.UNDO_MS + 5000) return null;
+      return r || null;
+    }
+    // Quests count at once. A review with ok 0 (a parent's "Not yet", or a kid's undo) takes the coins away again.
+    S.dones.forEach(function (e) {
+      var r = review(e);
+      e.st = r && !r.d.ok ? 'no' : 'ok';
       e.why = r && r.d.why || '';
+      e.undone = !!(r && !r.d.ok && r.d.why === 'Undone');
     });
     S.buys.forEach(function (e) {
       var r = S.revs[e.id];
@@ -191,7 +247,15 @@
       var key = e.d.q + '|' + (once ? '' : e.d.day) + '|' + (any ? '' : e.d.m);
       if (slot[key]) e.st = 'lost'; else slot[key] = e.id;
     });
-    S.pending = S.dones.filter(function (e) { return e.st === 'wait'; });
+    // Bible time: one star per thing per day (the earliest tap counts). Undone taps do not count. The newest note wins.
+    S.bibleBy = {};
+    S.bibles.forEach(function (e) {
+      var r = review(e); e.undone = !!(r && !r.d.ok); e.lost = false;
+      if (e.undone) return;
+      var what = e.d.what, key = (e.d.plan || 'dec2026') + '|' + e.d.m + '|' + e.d.day, b = S.bibleBy[key] || (S.bibleBy[key] = {});
+      if (what === 'read' || what === 'pray') { if (b[what]) e.lost = true; else b[what] = e; }
+      else if (what === 'note') b.note = e;
+    });
     S.toGive = S.buys.filter(function (e) { return e.st === 'waiting'; });
 
     // per kid stats
@@ -205,6 +269,18 @@
     var earned = 0; ok.forEach(function (e) { earned += Number(e.d.c) || 0; });
     var bonus = 0, plusBonus = 0;
     S.bonuses.forEach(function (e) { if (e.d.m === mid) { var c = Number(e.d.c) || 0; bonus += c; if (c > 0) plusBonus += c; } });
+    // Bible time coins and days (a day counts when the kid read or prayed that plan day, even if it was caught up later)
+    var bibleC = 0, bdays = {};
+    for (var bk in S.bibleBy) {
+      var bp = bk.split('|'); if (bp[1] !== mid) continue;
+      var bb = S.bibleBy[bk];
+      if (bb.read) { bibleC += JF.BIBLE_COINS.read; bdays[bp[2]] = 1; }
+      if (bb.pray) { bibleC += JF.BIBLE_COINS.pray; bdays[bp[2]] = 1; }
+    }
+    var blist = Object.keys(bdays).sort(), bbest = 0, brun = 0, bprev = null;
+    blist.forEach(function (d) { brun = bprev && JF.daysBetween(bprev, d) === 1 ? brun + 1 : 1; if (brun > bbest) bbest = brun; bprev = d; });
+    var bcur = 0, bstart = bdays[S.today] ? S.today : bdays[JF.addDays(S.today, -1)] ? JF.addDays(S.today, -1) : null;
+    if (bstart) { var bd0 = bstart; while (bdays[bd0]) { bcur++; bd0 = JF.addDays(bd0, -1); } }
     var spent = 0; S.buys.forEach(function (e) { if (e.d.m === mid && e.st !== 'refunded') spent += Number(e.d.c) || 0; });
     var paid = 0, paidRp = 0; S.cash.forEach(function (e) { if (e.d.m === mid) { paid += Number(e.d.c) || 0; paidRp += Number(e.d.rp) || 0; } });
     // streaks from days with at least one approved quest
@@ -221,8 +297,8 @@
     var t = S.today, y = JF.addDays(t, -1);
     var start = days[t] ? t : days[y] ? y : null;
     if (start) { var d0 = start; while (days[d0]) { cur++; d0 = JF.addDays(d0, -1); } }
-    var xp = earned + plusBonus + streakBonus;
-    var coins = earned + bonus + streakBonus - spent - paid;
+    var xp = earned + bibleC + plusBonus + streakBonus;
+    var coins = earned + bibleC + bonus + streakBonus - spent - paid;
     var lv = JF.level(xp);
     var early = ok.some(function (e) { var h = JF.hourOf(e.ts); return h >= 3 && h < 7; });
     var bounty = ok.some(function (e) { var q = S.recs.quest[e.d.q]; return q && q.who === 'any'; });
@@ -233,10 +309,11 @@
       s3: best >= 3, s7: best >= 7, s14: best >= 14, s30: best >= 30, early: early, bounty: bounty,
       shop: S.buys.some(function (e) { return e.d.m === mid && e.st !== 'refunded'; }),
       saver: !!(goal && Number(goal.rp) > 0 && rp >= Number(goal.rp)) || S.goals.some(function (g) { return g.m === mid && g.reached; }),
-      l5: lv.lvl >= 5, l10: lv.lvl >= 10
+      l5: lv.lvl >= 5, l10: lv.lvl >= 10,
+      b7: bbest >= 7, b14: bbest >= 14, b31: blist.length >= 31
     };
     return {
-      done: ok.length, earned: earned, xp: xp, coins: coins, rp: rp, spent: spent, paid: paid, paidRp: paidRp,
+      done: ok.length, earned: earned, bibleCoins: bibleC, bibleDays: blist.length, bibleStreak: bcur, bibleBest: bbest, xp: xp, coins: coins, rp: rp, spent: spent, paid: paid, paidRp: paidRp,
       streak: cur, doneToday: !!days[t], best: best, streakBonus: streakBonus, hits: hits, lv: lv, badges: badges, goal: goal,
       nextBonus: (function () { for (var k in JF.STREAK_BONUS) if (+k > cur) return { at: +k, c: JF.STREAK_BONUS[k] }; return null; })()
     };
@@ -321,6 +398,28 @@
     var s = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     return (n < 0 ? '-' : '') + 'Rp ' + s;
   };
+
+  /* ---------- bible and prayer helpers ---------- */
+  JF.bibleOf = function (S, mid, day, plan) { return S.bibleBy[(plan || 'dec2026') + '|' + mid + '|' + day] || {}; };
+  // One open request from the prayer wall for the day. It changes every day.
+  JF.prayFor = function (S, day) {
+    var open = S.prayers.filter(function (p) { return !p.ans; });
+    if (!open.length) return null;
+    open = open.slice().sort(function (a, b) { return String(a.id) < String(b.id) ? -1 : 1; });
+    return open[JF.daysBetween('2026-01-01', day) % open.length];
+  };
+  // Some quests ask something after they are done: a thank-you pick or "who did you help".
+  JF.askKind = function (q) {
+    if (q.ask === 'thanks' || q.ask === 'help') return q.ask;
+    if (q.ask === 'none') return '';
+    var t = String(q.title || '');
+    return /pray before bed/i.test(t) ? 'thanks' : /help someone/i.test(t) ? 'help' : '';
+  };
+  JF.THANKS = [['family', '👨‍👩‍👧‍👦', 'family'], ['food', '🍚', 'food'], ['school', '🏫', 'school'], ['friends', '🧑‍🤝‍🧑', 'friends'], ['church', '⛪', 'church'], ['cat', '🐱', 'our cat']];
+  // The starter quest for helping someone. New families get it from the seed, older families get it once from a parent's phone.
+  JF.helpQuest = function (ord) { return { id: 'qhelp', title: 'Help someone today', emoji: '🤝', c: 10, who: 'all', rep: 'daily', part: 'day', on: 1, ord: ord || 0, ask: 'help' }; };
+  // A kid's own text for a thank-you or a note, kept short and plain.
+  JF.clean = function (t, n) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, n || 200); };
 
   /* ---------- pin ---------- */
   JF.pinOk = function (pin) { return /^\d{4}$/.test(String(pin)); };

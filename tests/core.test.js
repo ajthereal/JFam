@@ -11,23 +11,27 @@ ok(S.members.length === 4 && S.kids.length === 2, '4 members, 2 kids');
 const leo = S.stats.leo, mia = S.stats.mia;
 ok(leo.streak === 6, 'Leo streak 6 (5 past days + today) got ' + leo.streak);
 ok(leo.hits.length === 1 && leo.hits[0].n === 3, 'Leo got the 3-day streak bonus');
-ok(S.pending.length === 2, 'two quests waiting for review');
+ok(S.dones.every(e => e.st !== 'wait'), 'nothing waits for a parent any more');
+ok(S.dones.filter(e => e.st === 'no').length === 1, 'one quest was marked not yet by a parent');
 ok(S.toGive.length === 1, 'one reward to hand over');
-// coins: 5 days * 15 + today 5 + bonus 60 + streak 5 - 80 ice cream
-ok(leo.coins === 75 + 5 + 60 + 5 - 80, 'Leo coins ' + leo.coins);
-ok(mia.coins === 20 + 20, 'Mia coins ' + mia.coins);
+// coins: 5 days * 15 + today 10 + help 10 + bible 4 days * 10 + 5 + bonus 60 + streak 5 - 80 ice cream
+ok(leo.coins === 75 + 10 + 10 + 45 + 60 + 5 - 80, 'Leo coins ' + leo.coins);
+// 20 for two tidy days + 5 pray + 15 bible + 20 bonus; today's bed quest was marked not yet
+ok(mia.coins === 20 + 5 + 15 + 20, 'Mia coins ' + mia.coins);
 const ql = JF.questsFor(S, S.byId.leo, S.today);
 ok(ql.some(x => x.q.id === 'q1' && x.st === 'ok'), 'bed made shows approved');
-ok(ql.some(x => x.q.id === 'q3' && x.st === 'wait'), 'feed cat waiting');
+ok(ql.some(x => x.q.id === 'q3' && x.st === 'ok'), 'feed cat counts at once');
 const qm = JF.questsFor(S, S.byId.mia, S.today);
 ok(qm.some(x => x.q.id === 'q3' && x.st === 'taken'), 'bounty taken by Leo shows as taken for Mia');
 ok(qm.some(x => x.q.id === 'q13'), 'youngest gets bedtime quest');
 ok(!ql.some(x => x.q.id === 'q13'), 'eldest does not get bedtime quest');
+ok(ql.some(x => x.q.id === 'qhelp'), 'starter quest Help someone today');
+ok(qm.find(x => x.q.id === 'q1').st === 'todo' && qm.find(x => x.q.id === 'q1').rej, 'not yet puts the quest back to do, with the parent note');
 // merge is a union and idempotent
 const m2 = JF.merge(log, log.slice(0, 10));
 ok(m2.length === log.length, 'merge dedupes');
 // reject then redo
-const e = S.pending[0];
+const e = S.dones.find(x => x.d.m === 'leo' && x.d.q === 'q3');
 const log2 = log.concat([{ id: 'x1', ts: Date.now() + 5, by: 'dad', k: 'rev', d: { e: e.id, ok: 0, why: 'Not finished yet' } }]);
 const S2 = JF.build(log2);
 const l2 = JF.questsFor(S2, S2.byId[e.d.m], S2.today);
@@ -163,7 +167,6 @@ const SR = build(raceL);
 ok(SR.stats.b.coins === 10 && SR.stats.a.coins === 0, 'bounty: only the earlier kid gets the coins');
 const qa = JF.questsFor(SR, SR.byId.a, TODAY).find(x => x.q.id === 'bq');
 ok(qa.st === 'taken' && qa.taken.d.m === 'b', 'bounty: the later kid sees it taken');
-ok(SR.pending.length === 0, 'bounty: the lost one is not left waiting');
 const raceNew = build(raceL.filter(e => e.id !== rb.id && !(e.k === 'rev' && e.d.e === rb.id)));
 ok(raceNew.stats.a.coins === 10, 'bounty: without the other kid, the first still wins');
 const dbl = [kid('k'), quest('q', { c: 10 })]; const x1 = dn('q', 'k', TODAY, 'x1', T0 + 1), x2 = dn('q', 'k', TODAY, 'x2', T0 + 2);
@@ -197,5 +200,96 @@ ok(agL[1].items.some(i => i.bday) && !agL[0].items.some(i => i.bday) && !agL[2].
 const URL_RE = /^https:\/\/script\.google(usercontent)?\.com\//;
 ok(URL_RE.test('https://script.google.com/macros/s/x/exec') && URL_RE.test('https://script.googleusercontent.com/macros/echo?x=1'), 'Apps Script addresses pass');
 ok(!URL_RE.test('https://evil.example/script.google.com/') && !URL_RE.test('http://script.google.com/') && !URL_RE.test('https://script.google.com.evil.io/'), 'other addresses are refused');
+
+
+/* ---------- Bible time ---------- */
+const PLAN = require('../js/plan-dec2026.js');
+JF.setPlan(PLAN);
+ok(PLAN.days.length === 31 && PLAN.days[0].day === '2026-12-01' && PLAN.days[30].day === '2026-12-31', 'plan has 31 days');
+ok(PLAN.days.every(d => d.passage.length && d.verse && d.older.pray && d.younger.pic && d.family), 'every plan day has both versions and a family question');
+// plan date lookup
+let pd = JF.planDay(PLAN, '2026-12-03');
+ok(pd.state === 'in' && pd.i === 2 && pd.d.day === '2026-12-03', 'plan day for a date inside the plan');
+pd = JF.planDay(PLAN, '2026-11-20');
+ok(pd.state === 'before' && pd.day === '2026-12-01', 'before the plan: nearest is day 1');
+pd = JF.planDay(PLAN, '2027-01-04');
+ok(pd.state === 'after' && pd.day === '2026-12-31' && pd.i === 30, 'after the plan: nearest is the last day');
+// version by age
+ok(JF.readVer({ bday: '2016-11-17' }, '2026-12-03') === 'older', 'age 10 reads the older version');
+ok(JF.readVer({ bday: '2020-12-20' }, '2026-12-03') === 'younger', 'age 5 listens');
+ok(JF.readVer({ bday: '2018-12-03' }, '2026-12-03') === 'older' && JF.readVer({ bday: '2018-12-04' }, '2026-12-03') === 'younger', 'age 8 turns older on the birthday');
+ok(JF.readVer({ bday: '2020-01-01', read: 'older' }, '2026-12-03') === 'older', 'a parent can set the version');
+ok(JF.readVer({ bday: '2010-01-01', read: 'younger' }, '2026-12-03') === 'younger', 'a parent can set little kid for an older child');
+ok(JF.simple({ bday: '2020-01-01' }, '2026-12-03') === true && JF.simple({ bday: '2020-01-01', simple: 0 }, '2026-12-03') === false && JF.simple({ bday: '2014-01-01', simple: 1 }, '2026-12-03') === true, 'simple mode follows the little kid version unless a parent sets it');
+// week verse: the Sunday of the week
+ok(JF.weekVerse(PLAN, '2026-12-06').ref === PLAN.days[5].verse.ref, 'Sunday 6 Dec uses its own verse');
+ok(JF.weekVerse(PLAN, '2026-12-09').ref === PLAN.days[5].verse.ref, 'Wednesday uses the Sunday before');
+ok(JF.weekVerse(PLAN, '2026-12-02').ref === PLAN.days[0].verse.ref, 'the first partial week uses day 1');
+ok(JF.weekVerse(PLAN, '2027-01-02') === null, 'no verse of the week outside the plan');
+// events, coins, one per day, undo
+const bk = (what, day, id, ts, m, extra) => ({ id, ts: ts == null ? T0 + (++n) : ts, by: m || 'k', k: 'bible', d: Object.assign({ m: m || 'k', day, plan: 'dec2026', what }, extra || {}) });
+const B0 = [kid('k'), par('p')];
+let bs = build(B0.concat([bk('read', TODAY, 'b1')])).stats.k;
+ok(bs.coins === 5 && bs.bibleDays === 1 && bs.bibleStreak === 1 && bs.xp === 5, 'read gives 5 coins at once, no approval');
+bs = build(B0.concat([bk('read', TODAY, 'b1'), bk('pray', TODAY, 'b2')])).stats.k;
+ok(bs.coins === 10 && bs.bibleDays === 1, 'read and prayed give 10 and count as one day');
+bs = build(B0.concat([bk('read', TODAY, 'b1'), bk('read', TODAY, 'b3', T0 + 900)])).stats.k;
+ok(bs.coins === 5, 'one star per thing per day');
+const bsS = build(B0.concat([bk('read', TODAY, 'b1'), bk('read', TODAY, 'b3', T0 + 900)]));
+ok(bsS.bibles.filter(e => e.lost).length === 1 && JF.bibleOf(bsS, 'k', TODAY).read.id === 'b1', 'the earliest tap counts');
+ok(build(B0.concat([bk('note', TODAY, 'n1', T0 + 1, 'k', { note: 'first' }), bk('note', TODAY, 'n2', T0 + 2, 'k', { note: 'second' })])).bibleBy['dec2026|k|' + TODAY].note.d.note === 'second', 'the newest answer wins');
+ok(build(B0.concat([bk('note', TODAY, 'n1', T0 + 1, 'k', { note: 'x' })])).stats.k.coins === 0, 'an answer alone gives no coins');
+// undo window of one minute
+const u1 = bk('read', TODAY, 'u1', T0 + 1000);
+const undoIn = build(B0.concat([u1, { id: 'ur1', ts: T0 + 1000 + 59000, by: 'k', k: 'rev', d: { e: 'u1', ok: 0, why: 'Undone' } }]));
+ok(undoIn.stats.k.coins === 0 && JF.bibleOf(undoIn, 'k', TODAY).read === undefined, 'undo within a minute takes the star back');
+const undoLate = build(B0.concat([u1, { id: 'ur2', ts: T0 + 1000 + 120000, by: 'k', k: 'rev', d: { e: 'u1', ok: 0, why: 'Undone' } }]));
+ok(undoLate.stats.k.coins === 5, 'an undo after two minutes does not count');
+ok(JF.canUndo({ ts: 1000 }, 1000 + 59000) === true && JF.canUndo({ ts: 1000 }, 1000 + 61000) === false, 'canUndo is one minute');
+const redo = build(B0.concat([u1, { id: 'ur3', ts: T0 + 2000, by: 'k', k: 'rev', d: { e: 'u1', ok: 0, why: 'Undone' } }, bk('read', TODAY, 'u2', T0 + 3000)]));
+ok(redo.stats.k.coins === 5, 'after an undo the kid can tap again and earn once');
+// streak counts plan days, so catching up fills the run
+const dayN = (i) => JF.addDays(TODAY, -i);
+let sl = B0.slice(); [0, 1, 2, 3, 4, 5, 6].forEach(i => sl.push(bk('read', dayN(i), 'sr' + i, T0 + 50 + i)));
+bs = build(sl).stats.k;
+ok(bs.bibleStreak === 7 && bs.badges.b7 === true && bs.badges.b14 === false, '7 days in a row gives the 7-day badge');
+let hole = B0.slice(); [0, 1, 3, 4, 5].forEach(i => hole.push(bk('read', dayN(i), 'sh' + i, T0 + 50 + i)));
+bs = build(hole).stats.k;
+ok(bs.bibleStreak === 2 && bs.bibleBest === 3, 'a missed day breaks the run');
+hole.push(bk('read', dayN(2), 'sh2', T0 + 9000));
+bs = build(hole).stats.k;
+ok(bs.bibleStreak === 6 && bs.bibleDays === 6, 'catching up a day, even later, joins the run');
+ok(build(B0.concat([bk('read', dayN(1), 'y1')])).stats.k.bibleStreak === 1, 'yesterday still keeps the run alive');
+ok(build(B0.concat([bk('read', dayN(2), 'y2')])).stats.k.bibleStreak === 0, 'two days ago does not');
+// 14 and all 31 badges
+let l14 = B0.slice(); for (let i = 0; i < 14; i++) l14.push(bk('read', dayN(i), 'l' + i, T0 + 100 + i));
+ok(build(l14).stats.k.badges.b14 === true, '14 days badge');
+let l31 = B0.slice(); PLAN.days.forEach((d, i) => l31.push(bk('read', d.day, 'a' + i, T0 + 200 + i)));
+ok(JF.build(l31, '2026-12-31').stats.k.badges.b31 === true && JF.build(l31.filter(e => e.id !== 'a0'), '2026-12-31').stats.k.badges.b31 === false, 'all 31 days badge');
+// chore streak and bible streak are separate
+const sep = build(B0.concat([quest('q'), bk('read', TODAY, 'sp1')]));
+ok(sep.stats.k.streak === 0 && sep.stats.k.bibleStreak === 1, 'bible days do not count as chore streak');
+// not yet from a parent takes the coins back and the kid cannot undo it
+const ny = [kid('k'), par('p'), quest('q', { c: 10 })]; const nyd = dn('q', 'k', TODAY, 'ny1', T0 + 10000);
+ok(build(ny.concat([nyd])).stats.k.coins === 10, 'a done quest pays at once');
+const nyRev = { id: 'nyr', ts: T0 + 20000, by: 'p', k: 'rev', d: { e: 'ny1', ok: 0, why: 'Not finished yet' } };
+ok(build(ny.concat([nyd, nyRev])).stats.k.coins === 0, 'a parent can say not yet and the coins go');
+const nyS = build(ny.concat([nyd, nyRev]));
+ok(JF.questsFor(nyS, nyS.byId.k, TODAY)[0].st === 'todo' && JF.questsFor(nyS, nyS.byId.k, TODAY)[0].rej.why === 'Not finished yet', 'the quest is back to do with the parent note');
+const lateUndo = { id: 'lu', ts: T0 + 10000 + 300000, by: 'k', k: 'rev', d: { e: 'ny1', ok: 0, why: 'Undone' } };
+ok(build(ny.concat([nyd, lateUndo])).stats.k.coins === 10, 'a kid cannot undo a quest after a minute');
+ok(build(ny.concat([nyd, { id: 'eu', ts: T0 + 10000 + 30000, by: 'k', k: 'rev', d: { e: 'ny1', ok: 0, why: 'Undone' } }])).stats.k.coins === 0, 'a kid can undo a quest within a minute');
+// old rows from before this change: no ok flag, no review now counts at once
+ok(build(ny.concat([{ id: 'old1', ts: T0 + 5, by: 'k', k: 'done', d: { q: 'q', m: 'k', day: TODAY, c: 10 } }])).stats.k.coins === 10, 'an old done row with no review counts');
+// prayer rotation and quest asks
+const PS = build([kid('k'), rec('pray', { id: 'a', text: 'A' }), rec('pray', { id: 'b', text: 'B' }), rec('pray', { id: 'c', text: 'C', ans: 1 })]);
+ok(JF.prayFor(PS, '2026-12-03').id !== JF.prayFor(PS, '2026-12-04').id && JF.prayFor(PS, '2026-12-03').id === JF.prayFor(PS, '2026-12-03').id, 'a different request each day, never an answered one');
+ok(JF.prayFor(build([kid('k')]), TODAY) === null, 'no request when the wall is empty');
+ok(JF.askKind({ title: 'Pray before bed' }) === 'thanks' && JF.askKind({ title: 'Help someone today' }) === 'help' && JF.askKind({ title: 'Pray before bed', ask: 'none' }) === '' && JF.askKind({ title: 'Tidy' }) === '', 'which quests ask a follow-up');
+ok(JF.clean('  hello \n  world ', 5) === 'hello', 'kid text is trimmed and shortened');
+// demo has bible events and the right versions
+const dS = JF.build(log);
+ok(JF.readVer(dS.byId.leo) === 'older' && JF.readVer(dS.byId.mia) === 'younger' && JF.simple(dS.byId.mia) && !JF.simple(dS.byId.leo), 'demo kids: Leo reads, Mia listens in simple mode');
+ok(dS.stats.leo.bibleStreak === 5 && dS.stats.mia.bibleStreak === 2, 'demo Bible streaks');
 
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
