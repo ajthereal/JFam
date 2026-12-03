@@ -13,12 +13,12 @@
   var MEMBER_EMO = ['🦁', '🌻', '🐉', '🦄', '🐻', '🐼', '🦊', '🐯', '🐨', '🐸', '🦋', '🐬', '🦖', '🐧', '🌸', '⭐'];
   var COLORS = ['#0F9E8E', '#E2577A', '#3E6FE0', '#9A5BE0', '#F08A24', '#D94A3B', '#2E9E4F', '#C2417F'];
   var DAYN = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  var PARTS = { morning: ['🌅', 'Morning'], day: ['☀️', 'During the day'], evening: ['🌙', 'Evening'] };
+  var PARTS = { morning: ['sunrise', 'Morning'], day: ['sun', 'During the day'], evening: ['moon', 'Evening'] };
 
   function me() { return S && S.byId[ST.me] && !S.byId[ST.me].del ? S.byId[ST.me] : null; }
   function isParent() { var m = me(); return !!(m && m.role === 'parent'); }
   function name(id) { var m = S.byId[id]; return m ? m.name : 'Someone'; }
-  function av(m, cls) { if (!m) return ''; return '<span class="av ' + (cls || '') + '" aria-hidden="true">' + esc(String(m.name || '?').trim().charAt(0).toUpperCase() || '?') + '</span>'; }
+  function av(m, cls) { if (!m) return ''; return '<span class="av ' + (cls || '') + '" aria-hidden="true">' + esc(m.emoji || String(m.name || '?').trim().charAt(0).toUpperCase() || '?') + '</span>'; }
   function coin(n) { return '<span class="coin num">' + (n > 0 ? '' : '') + esc(n) + '</span>'; }
   // Chrome icons: simple stroke SVGs. Quest, reward and Bible emoji are the family's own content and stay as emoji.
   var IC = {
@@ -40,7 +40,11 @@
     flame: '<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>',
     speaker: '<path d="M4 10h4l6-5v14l-6-5H4z"/><path d="M17.5 8.5a5 5 0 0 1 0 7"/>',
     hands: '<path d="M12 3L7 13c-1.500 4 .5 7.500 4 8h1zM12 3l5 10c1.500 4-.5 7.500-4 8h-1z"/>',
-    stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>'
+    stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+    moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.500z"/>',
+    sunrise: '<path d="M3 19h18M7 19a5 5 0 0 1 10 0M12 7v3M5 12l1.500 1.500M19 12l-1.500 1.500"/>',
+    phone: '<rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M11 18.500h2"/>',
+    cloud: '<path d="M7 19a4.500 4.500 0 0 1-.7-8.900A6 6 0 0 1 17.800 9 5 5 0 0 1 17.500 19z"/>'
   };
   function ic(n, c) { return '<svg class="ico' + (c ? ' ' + c : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[n] + '</svg>'; }
   // The JFam mark: cross, a gold light beside it, four of us on one curve. The small version is the same drawing with heavier lines.
@@ -188,7 +192,7 @@
     else if (o && o.role === 'kid' && par) btn = '<button class="me-btn" data-a="backowner" aria-label="Back to ' + esc(o.name) + '">' + esc(m.emoji) + '<span class="badge-i">' + ic('swap') + '</span></button>';
     else btn = '<button class="me-btn" data-a="who" aria-label="Switch person (now ' + esc(m.name) + ')">' + esc(m.emoji) + '<span class="badge-i">' + ic('swap') + '</span></button>';
     var chip = kidHome ? '<span class="chipc num" aria-label="' + st.coins + (sm ? ' stars' : ' coins') + '">' + (sm ? '<svg class="ico s" viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--gold)" d="M12 2.5l2.9 6.1 6.6.8-4.9 4.5 1.3 6.6L12 17.2 6.1 20.5l1.3-6.6L2.5 9.4l6.6-.8z"/></svg>' : '<svg class="ico s" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="var(--gold)"/></svg>') + st.coins + '</span>' : '';
-    return '<header class="top">' + (kidHome ? jlogo(40, 'jl', true) : '') + '<div class="hello"><div class="mute">' + sub + '</div><h1>' + big + '</h1></div>' + chip + btn + syncPill() + '</header>';
+    return '<header class="top">' + (kidHome ? jlogo(40, 'jl', true) : '') + '<div class="hello"><div class="mute">' + sub + '</div><h1>' + big + '</h1></div>' + chip + btn + (kidHome && ST.demo ? '' : syncPill()) + '</header>';
   }
   function syncPill() {
     var cls = '', txt;
@@ -201,7 +205,8 @@
     else if (ST.sync.at && ST.legacy) { cls = 'busy'; txt = 'Old save method'; }
     else if (ST.sync.at) { cls = 'ok'; txt = 'Synced'; }
     else txt = 'Connecting';
-    return '<button class="pill ' + cls + '" data-a="syncinfo" aria-label="Sync status, ' + txt + '"><i class="dot"></i><span class="t">' + txt + '</span></button>';
+    var mark = cls === 'ok' ? '<path d="M9.500 13.500l2 2 3.500-4"/>' : cls === 'err' ? '<path d="M12 11v3M12 16.200v.01"/>' : cls === 'busy' ? '<path d="M9 14.500h.01M12 14.500h.01M15 14.500h.01"/>' : '';
+    return '<button class="pill ' + cls + '" data-a="syncinfo" aria-label="Sync status, ' + txt + '"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC.cloud + mark + '</svg><span class="t">' + txt + '</span></button>';
   }
   function banners() {
     var out = '';
@@ -209,7 +214,7 @@
     if (ST.sync.state === 'err' && ST.sync.msg) out += '<div class="banner" role="alert"><span class="grow">' + esc(ST.sync.msg) + '</span><button data-a="syncnow">Try again</button></div>';
     if (ST.storeErr) out += '<div class="banner" role="alert"><span class="grow">' + esc(ST.storeErr) + '</span></div>';
     if (ST.legacy && ST.conn && !ST.demo) out += '<div class="banner info"><span class="grow">' + esc(ST.legacyMsg) + '</span></div>';
-    if (ST.demo) out += '<div class="banner info"><span class="grow">This is a sample family to look around. Nothing you do here is kept.</span><button data-a="enddemo">Leave</button></div>';
+    if (ST.demo) out += '<div class="banner info"><span class="grow">Sample family. Nothing you do here is kept.</span><button data-a="enddemo">Leave</button></div>';
     return out;
   }
   function tabBar() {
@@ -292,7 +297,7 @@
     var out = '', part = '', open = false;
     list.forEach(function (x) {
       var p = JF.part(x.q.part);
-      if (p !== part) { if (open) out += '</div>'; part = p; out += '<div class="part ' + p + '">' + PARTS[p][0] + ' ' + PARTS[p][1] + '</div>' + (sm ? '<div class="tiles">' : ''); open = sm; }
+      if (p !== part) { if (open) out += '</div>'; part = p; out += '<div class="part ' + p + '">' + ic(PARTS[p][0], 's') + ' ' + PARTS[p][1] + '</div>' + (sm ? '<div class="tiles">' : ''); open = sm; }
       out += sm ? questTile(x, m) : questRow(x, m, forParent);
     });
     if (open) out += '</div>';
@@ -349,7 +354,7 @@
   // Look: Auto follows the phone. Saved on this device only, never sent to the Sheet.
   function lookSeg() {
     var cur = window.jfTheme ? window.jfTheme.get() : 'auto';
-    return '<div class="seg" role="radiogroup" aria-label="Look" style="margin-bottom:0">' + [['light', '☀️ Light'], ['dark', '🌙 Dark'], ['auto', '📱 Auto']].map(function (o) {
+    return '<div class="seg" role="radiogroup" aria-label="Look" style="margin-bottom:0">' + [['light', ic('sun', 's') + ' Light'], ['dark', ic('moon', 's') + ' Dark'], ['auto', ic('phone', 's') + ' Auto']].map(function (o) {
       return '<button role="radio" aria-checked="' + (cur === o[0]) + '" class="' + (cur === o[0] ? 'on' : '') + '" data-a="theme" data-v="' + o[0] + '">' + o[1] + '</button>';
     }).join('') + '</div>';
   }
@@ -929,8 +934,8 @@
     var dev = '<div class="sec"><h2>This device</h2></div><div class="card">' +
       '<div style="padding:6px 0 10px;border-bottom:1px solid var(--line)"><div class="mute small" style="font-weight:800;margin:0 2px 6px">Look</div>' + lookSeg() + '</div>' +
       '<button class="setrow" data-a="sound"><span class="ic">' + (U.soundOn() ? '🔊' : '🔈') + '</span><span class="grow">Sounds</span><span class="mute small">' + (U.soundOn() ? 'On' : 'Off') + '</span></button>' +
-      '<button class="setrow" data-a="syncinfo"><span class="ic">☁️</span><span class="grow">Sync and connection</span><span class="go">›</span></button>' +
-      '<button class="setrow" data-a="who"><span class="ic">⇄</span><span class="grow">Switch person</span><span class="go">›</span></button></div>';
+      '<button class="setrow" data-a="syncinfo"><span class="ic">' + ic('cloud') + '</span><span class="grow">Sync and connection</span><span class="go">›</span></button>' +
+      '<button class="setrow" data-a="who"><span class="ic">' + ic('swap') + '</span><span class="grow">Switch person</span><span class="go">›</span></button></div>';
     return '<div class="grid2"><div>' + verse + prayer + bdays + '</div><div>' + people + tools + dev + '<p class="mute small" style="text-align:center;font-weight:650">JFam keeps your family\'s things safe and in one place.</p></div></div>';
   }
   function memberSheet(m) {
@@ -956,7 +961,7 @@
     var body = '<p class="mute" style="font-weight:650;margin-top:0">Tap a quest to change it. 1 coin = ' + esc(JF.rp(S.coinRp)) + '.</p><button class="btn wide" data-x="add">＋ New quest</button>';
     ['morning', 'day', 'evening'].forEach(function (p) {
       if (!groups[p].length) return;
-      body += '<div class="part ' + p + '">' + PARTS[p][0] + ' ' + PARTS[p][1] + '</div><div class="card" style="padding:6px 14px">' + groups[p].map(function (q) {
+      body += '<div class="part ' + p + '">' + ic(PARTS[p][0], 's') + ' ' + PARTS[p][1] + '</div><div class="card" style="padding:6px 14px">' + groups[p].map(function (q) {
         var who = q.who === 'any' ? '🎯 Bounty' : q.who === 'all' || !q.who ? 'All kids' : String(q.who).split(',').map(name).join(', ');
         return '<button class="setrow" data-q="' + esc(q.id) + '"' + (q.on === 0 ? ' style="opacity:.5"' : '') + '><span class="ic">' + esc(q.emoji || '⭐') + '</span><span class="grow">' + esc(q.title) + '<div class="mute small">' + esc(who + ' · ' + JF.repLabel(q.rep)) + (q.on === 0 ? ' · paused' : '') + '</div></span>' + coin(q.c) + '</button>';
       }).join('') + '</div>';
