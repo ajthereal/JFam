@@ -1,4 +1,4 @@
-const V='jfam-v10';
+const V='jfam-v9';
 const FONTS='jfam-fonts';
 const SHELL=['./','index.html','manifest.webmanifest','css/app.css','js/core.js','js/seed.js','js/plan-dec2026.js','js/ui.js','js/store.js','js/app.js','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png'];
 // Saved files are keyed by their address without the ?v=N part, so a version bump can never serve an old file next to a new one.
