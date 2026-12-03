@@ -11,23 +11,70 @@
   'use strict';
   var JF = {};
 
-  /* ---------- dates (device local time) ---------- */
+  /* ---------- dates (Jakarta time, whatever the device clock says) ---------- */
+  var TZ = 'Asia/Jakarta', OFFSET = 7 * 36e5; // Jakarta has no daylight saving, so a fixed +7 is exact
   function pad(n) { return (n < 10 ? '0' : '') + n; }
-  JF.dayOf = function (d) { d = d || new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
-  JF.parseDay = function (s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); };
-  JF.addDays = function (s, n) { var d = JF.parseDay(s); d.setDate(d.getDate() + n); return JF.dayOf(d); };
-  JF.isoDow = function (s) { var w = JF.parseDay(s).getDay(); return w === 0 ? 7 : w; }; // 1 Mon .. 7 Sun
+  var zoneFmt = null;
+  try {
+    zoneFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    zoneFmt.formatToParts(0);
+  } catch (e) { zoneFmt = null; }
+  // Plain arithmetic version, used when Intl cannot do time zones.
+  JF.zoneFallback = function (ts) {
+    var d = new Date(Number(ts) + OFFSET);
+    return { day: d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()), h: d.getUTCHours(), mi: d.getUTCMinutes() };
+  };
+  // Day (yyyy-mm-dd), hour and minute in Jakarta for a moment in time.
+  JF.zone = function (ts) {
+    ts = ts == null ? Date.now() : ts instanceof Date ? ts.getTime() : Number(ts);
+    if (zoneFmt) {
+      try {
+        var o = {}; zoneFmt.formatToParts(ts).forEach(function (p) { o[p.type] = p.value; });
+        var h = +o.hour; if (h === 24) h = 0;
+        if (o.year && o.month && o.day) return { day: o.year + '-' + o.month + '-' + o.day, h: h, mi: +o.minute };
+      } catch (e) { /* use the fallback below */ }
+    }
+    return JF.zoneFallback(ts);
+  };
+  JF.dayOf = function (d) { return JF.zone(d).day; };
+  JF.hourOf = function (ts) { return JF.zone(ts).h; };
+  JF.clock = function (ts) { var z = JF.zone(ts); return pad(z.h) + ':' + pad(z.mi); };
+  // Days are plain calendar dates, handled in UTC so the device time zone never shifts them.
+  JF.parseDay = function (s) { var p = String(s).split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); };
+  JF.fmtDay = function (d) { return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); };
+  JF.addDays = function (s, n) { var d = JF.parseDay(s); d.setUTCDate(d.getUTCDate() + n); return JF.fmtDay(d); };
+  JF.isoDow = function (s) { var w = JF.parseDay(s).getUTCDay(); return w === 0 ? 7 : w; }; // 1 Mon .. 7 Sun
   JF.daysBetween = function (a, b) { return Math.round((JF.parseDay(b) - JF.parseDay(a)) / 864e5); };
+  // The last moment of a Jakarta day, as a timestamp (used to place day-level items in a timeline).
+  JF.dayEndTs = function (s) { return JF.parseDay(s).getTime() - OFFSET + 864e5 - 1000; };
   JF.uid = function (p) { return (p || '') + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); };
+  JF.leap = function (y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; };
+  // A birthday in a given year. 29 Feb is kept on 28 Feb in years that have no 29 Feb.
+  JF.bdayIn = function (bday, year) {
+    var md = String(bday).slice(5);
+    if (md === '02-29' && !JF.leap(year)) md = '02-28';
+    return year + '-' + md;
+  };
+  JF.COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
+  JF.color = function (c, def) { return JF.COLOR_RE.test(String(c || '')) ? String(c) : (def || '#999999'); };
+  JF.PARTS = ['morning', 'day', 'evening'];
+  JF.part = function (p) { return JF.PARTS.indexOf(p) >= 0 ? p : 'day'; };
 
   /* ---------- log ---------- */
+  function hash(str) { var h = 5381; for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+  // A row that cannot be understood is kept as it came (raw), never dropped, so a full write can never erase it.
+  // State building skips raw rows.
   JF.parseRow = function (r) {
+    if (!r || typeof r !== 'object') return null;
     var d = r.d;
     if (typeof d === 'string') { try { d = JSON.parse(d || '{}'); } catch (e) { d = null; } }
-    if (!r.id || !d || typeof d !== 'object') return null;
+    if (!r.id || !d || typeof d !== 'object') {
+      var keep = {}; for (var k in r) keep[k] = r[k];
+      return { id: r.id ? String(r.id) : 'raw-' + hash(JSON.stringify(keep)), ts: Number(r.ts) || 0, by: String(r.by || ''), k: String(r.k || ''), d: {}, raw: keep };
+    }
     return { id: String(r.id), ts: Number(r.ts) || 0, by: String(r.by || ''), k: String(r.k || ''), d: d };
   };
-  JF.toRow = function (e) { return { id: e.id, ts: String(e.ts), by: e.by || '', k: e.k, d: JSON.stringify(e.d) }; };
+  JF.toRow = function (e) { return e.raw ? e.raw : { id: e.id, ts: String(e.ts), by: e.by || '', k: e.k, d: JSON.stringify(e.d) }; };
   JF.sortLog = function (log) { return log.slice().sort(function (a, b) { return a.ts - b.ts || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); }); };
   // Union by id. Events never change once written, so either copy is the same.
   JF.merge = function (a, b) {
@@ -92,6 +139,7 @@
     ['member', 'quest', 'reward', 'ev', 'item', 'fgoal', 'goal', 'pray', 'set'].forEach(function (t) { S.recs[t] = {}; });
     var recTs = {};
     JF.sortLog(log).forEach(function (e) {
+      if (e.raw) return;
       var d = e.d;
       if (e.k === 'rec') {
         if (!d.t || !d.id) return;
@@ -134,6 +182,15 @@
       var r = S.revs[e.id];
       e.st = r && !r.d.ok ? 'refunded' : S.gives[e.id] ? 'given' : 'waiting';
     });
+    // The same quest done twice for the same slot (two devices, a double tap, two kids grabbing a bounty):
+    // only the earliest counts, the rest are marked lost. Rejected ones do not hold the slot.
+    var slot = {};
+    S.dones.forEach(function (e) {
+      if (e.st === 'no') return;
+      var q = S.recs.quest[e.d.q], any = q && q.who === 'any', once = q && q.rep === 'once';
+      var key = e.d.q + '|' + (once ? '' : e.d.day) + '|' + (any ? '' : e.d.m);
+      if (slot[key]) e.st = 'lost'; else slot[key] = e.id;
+    });
     S.pending = S.dones.filter(function (e) { return e.st === 'wait'; });
     S.toGive = S.buys.filter(function (e) { return e.st === 'waiting'; });
 
@@ -167,7 +224,7 @@
     var xp = earned + plusBonus + streakBonus;
     var coins = earned + bonus + streakBonus - spent - paid;
     var lv = JF.level(xp);
-    var early = ok.some(function (e) { var h = new Date(e.ts).getHours(); return h >= 3 && h < 7; });
+    var early = ok.some(function (e) { var h = JF.hourOf(e.ts); return h >= 3 && h < 7; });
     var bounty = ok.some(function (e) { var q = S.recs.quest[e.d.q]; return q && q.who === 'any'; });
     var goal = S.goals.filter(function (g) { return g.m === mid; })[0] || null;
     var rp = coins * S.coinRp;
@@ -196,12 +253,12 @@
       if (q.from && day < q.from) return;
       var mine, taken = null;
       if (q.rep === 'once') {
-        mine = S.dones.filter(function (e) { return e.d.q === q.id && (q.who === 'any' || e.d.m === m.id) && e.st !== 'no'; });
+        mine = S.dones.filter(function (e) { return e.d.q === q.id && (q.who === 'any' || e.d.m === m.id) && e.st !== 'no' && e.st !== 'lost'; });
         if (q.who === 'any' && mine.length && mine[0].d.m !== m.id) taken = mine[0];
         var okd = mine.filter(function (e) { return e.st === 'ok'; });
         if (okd.length && okd[okd.length - 1].d.day !== day) return; // finished on an earlier day
       } else {
-        mine = S.dones.filter(function (e) { return e.d.q === q.id && e.d.day === day && (q.who === 'any' || e.d.m === m.id) && e.st !== 'no'; });
+        mine = S.dones.filter(function (e) { return e.d.q === q.id && e.d.day === day && (q.who === 'any' || e.d.m === m.id) && e.st !== 'no' && e.st !== 'lost'; });
         if (q.who === 'any' && mine.length && mine[0].d.m !== m.id) taken = mine[0];
       }
       var rej = S.dones.filter(function (e) { return e.d.q === q.id && e.d.m === m.id && e.st === 'no' && (q.rep === 'once' || e.d.day === day); });
@@ -209,7 +266,7 @@
       out.push({ q: q, st: taken ? 'taken' : last ? last.st : 'todo', ev: last, taken: taken, rej: rej.length ? rej[rej.length - 1] : null });
     });
     var order = { morning: 0, day: 1, evening: 2 };
-    out.sort(function (a, b) { return (order[a.q.part] || 1) - (order[b.q.part] || 1) || (a.q.ord || 0) - (b.q.ord || 0) || String(a.q.title).localeCompare(String(b.q.title)); });
+    out.sort(function (a, b) { return order[JF.part(a.q.part)] - order[JF.part(b.q.part)] || (a.q.ord || 0) - (b.q.ord || 0) || String(a.q.title).localeCompare(String(b.q.title)); });
     return out;
   };
 
@@ -225,7 +282,7 @@
     var rep = ev.rep || 'none';
     if (ev.until && day > ev.until) return false;
     if (ev.skip && String(ev.skip).split(',').indexOf(day) >= 0) return false;
-    if (rep === 'none') return ev.day === day || (ev.end && ev.day <= day && day <= ev.end);
+    if (rep === 'none') return ev.day === day; // end is a time of day, not a date
     if (ev.day && day < ev.day) return false;
     if (rep === 'daily') return true;
     if (rep === 'yearly') return String(ev.day).slice(5) === day.slice(5);
@@ -240,7 +297,7 @@
       var day = JF.addDays(from, i), items = [];
       S.events.forEach(function (ev) { if (JF.occursOn(ev, day)) items.push({ ev: ev, day: day }); });
       S.members.forEach(function (m) {
-        if (m.bday && String(m.bday).slice(5) === day.slice(5)) {
+        if (m.bday && JF.bdayIn(m.bday, +day.slice(0, 4)) === day) {
           var age = +day.slice(0, 4) - +String(m.bday).slice(0, 4);
           items.push({ bday: m, day: day, age: age });
         }
@@ -252,8 +309,8 @@
   };
   JF.nextBirthdays = function (S, from) {
     return S.members.filter(function (m) { return m.bday; }).map(function (m) {
-      var y = +from.slice(0, 4), d = y + String(m.bday).slice(4);
-      if (d < from) d = (y + 1) + String(m.bday).slice(4);
+      var y = +from.slice(0, 4), d = JF.bdayIn(m.bday, y);
+      if (d < from) d = JF.bdayIn(m.bday, y + 1);
       return { m: m, day: d, inDays: JF.daysBetween(from, d), age: +d.slice(0, 4) - +String(m.bday).slice(0, 4) };
     }).sort(function (a, b) { return a.inDays - b.inDays; });
   };

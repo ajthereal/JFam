@@ -44,7 +44,7 @@
       { id: 'mia', name: 'Mia', role: 'kid', emoji: '🦄', color: '#9A5BE0', bday: JF.addDays(today, 9).replace(/^\d{4}/, '2020') }
     ];
     var out = seed(JF, fam, JF.addDays(today, -6), 'dad');
-    var base = JF.parseDay(today).getTime();
+    var base = JF.parseDay(today).getTime() - 7 * 36e5; // start of the Jakarta day
     function at(dayOff, h, mm) { return base + dayOff * 864e5 + (h * 60 + (mm || 0)) * 6e4; }
     function done(m, q, c, title, emoji, dOff, h, ok) {
       var e = { id: JF.uid('e'), ts: at(dOff, h), by: m, k: 'done', d: { q: q, m: m, day: JF.addDays(today, dOff), c: c, title: title, emoji: emoji } };

@@ -51,4 +51,151 @@ const L = [
   { id: 'd', ts: 4, by: 'p', k: 'rev', d: { e: 'c', ok: 1 } }
 ];
 ok(JF.questsFor(JF.build(L), { id: 'k', role: 'kid' }, t).length === 0, 'one-time quest gone the day after');
+
+/* ---------- more checks: fixed today, injected timestamps, no real clock ---------- */
+const TODAY = '2026-12-03';
+const T0 = Date.UTC(2026, 11, 3, 0, 0, 0); // 07:00 in Jakarta on TODAY
+const H = 36e5;
+let n = 0;
+const ev = (k, d, ts, by) => ({ id: 'z' + (++n), ts: ts == null ? T0 + n : ts, by: by || '', k, d });
+const rec = (t, o, ts) => ev('rec', Object.assign({ t }, o), ts);
+const kid = (id, extra) => rec('member', Object.assign({ id, name: id, role: 'kid' }, extra || {}));
+const par = (id) => rec('member', { id, name: id, role: 'parent' });
+const quest = (id, o) => rec('quest', Object.assign({ id, title: id, c: 10, who: 'all', rep: 'daily', part: 'day', on: 1 }, o || {}));
+const dn = (q, m, day, id, ts) => ({ id, ts: ts == null ? T0 + (++n) : ts, by: m, k: 'done', d: { q, m, day, c: 10, title: q } });
+const rv = (e, ok, ts) => ev('rev', { e, ok: ok ? 1 : 0 }, ts);
+const build = (L) => JF.build(L, TODAY);
+
+// occursOn: a one-off event with an end time is only on its own day
+ok(JF.occursOn({ day: '2026-12-03', time: '09:00', end: '10:00', rep: 'none' }, '2026-12-03') === true, 'one-off on its day');
+ok(JF.occursOn({ day: '2026-12-03', time: '09:00', end: '10:00', rep: 'none' }, '2026-12-04') === false, 'one-off with an end time is not on the next day');
+ok(JF.occursOn({ day: '2026-12-03', end: '2026-12-09', rep: 'none' }, '2026-12-05') === false, 'one-off ignores a stray end value');
+ok(JF.occursOn({ day: '2026-12-03', rep: 'none' }, '2026-12-02') === false, 'one-off not before its day');
+// weekly / monthly / yearly / until / skip
+ok(JF.occursOn({ day: '2026-11-02', rep: 'weekly:1,3' }, '2026-12-02') === true, 'weekly Wednesday');
+ok(JF.occursOn({ day: '2026-11-02', rep: 'weekly:1,3' }, '2026-12-03') === false, 'weekly not on Thursday');
+ok(JF.occursOn({ day: '2026-12-10', rep: 'weekly:4' }, '2026-12-03') === false, 'weekly not before start');
+ok(JF.occursOn({ day: '2026-01-15', rep: 'monthly' }, '2026-12-15') === true && JF.occursOn({ day: '2026-01-15', rep: 'monthly' }, '2026-12-16') === false, 'monthly');
+ok(JF.occursOn({ day: '2020-12-03', rep: 'yearly' }, '2026-12-03') === true && JF.occursOn({ day: '2020-12-03', rep: 'yearly' }, '2026-12-04') === false, 'yearly');
+ok(JF.occursOn({ day: '2026-01-01', rep: 'daily', until: '2026-12-03' }, '2026-12-03') === true, 'until is included');
+ok(JF.occursOn({ day: '2026-01-01', rep: 'daily', until: '2026-12-03' }, '2026-12-04') === false, 'nothing after until');
+ok(JF.occursOn({ day: '2026-01-01', rep: 'daily', skip: '2026-12-03,2026-12-05' }, '2026-12-05') === false, 'skip list');
+
+// streak thresholds and a broken streak
+function streakLog(days) {
+  const L = [kid('k'), quest('q')];
+  days.forEach((d, i) => { const e = dn('q', 'k', d, 'sd' + i); L.push(e, rv(e.id, 1)); });
+  return L;
+}
+let days7 = []; for (let i = 6; i >= 0; i--) days7.push(JF.addDays(TODAY, -i));
+let st7 = build(streakLog(days7)).stats.k;
+ok(st7.streak === 7 && st7.hits.map(h => h.n).join() === '3,7', 'streak bonus at 3 and 7 days');
+ok(st7.streakBonus === 20, 'streak bonus coins 5 + 15, got ' + st7.streakBonus);
+let st2 = build(streakLog(days7.slice(5))).stats.k;
+ok(st2.streak === 2 && st2.hits.length === 0, 'two days gives no bonus');
+const broken = [JF.addDays(TODAY, -6), JF.addDays(TODAY, -5), JF.addDays(TODAY, -4), JF.addDays(TODAY, -1), TODAY];
+let stb = build(streakLog(broken)).stats.k;
+ok(stb.streak === 2 && stb.best === 3 && stb.hits.length === 1, 'broken streak: current 2, best 3');
+let sty = build(streakLog([JF.addDays(TODAY, -2), JF.addDays(TODAY, -1)])).stats.k;
+ok(sty.streak === 2 && !sty.doneToday, 'streak survives until the end of today');
+let stz = build(streakLog([JF.addDays(TODAY, -3), JF.addDays(TODAY, -2)])).stats.k;
+ok(stz.streak === 0, 'streak is gone after a missed day');
+
+// buys, refunds, cash, bonuses
+const base = [kid('k'), par('p'), quest('q', { c: 50 }), rec('reward', { id: 'r', title: 'Toy', c: 30 })];
+const d1 = dn('q', 'k', TODAY, 'dd1'); base.push(d1, rv(d1.id, 1));
+const c0 = build(base).stats.k.coins;
+const buy = ev('buy', { r: 'r', m: 'k', c: 30, title: 'Toy' });
+ok(build(base.concat([buy])).stats.k.coins === c0 - 30, 'a buy costs coins');
+ok(build(base.concat([buy, rv(buy.id, 0)])).stats.k.coins === c0, 'a refunded buy gives the coins back');
+ok(build(base.concat([buy, rv(buy.id, 0)])).stats.k.badges.shop === false, 'refunded buy does not count for the shop badge');
+ok(build(base.concat([ev('cash', { m: 'k', c: 4, rp: 400 })])).stats.k.coins === c0 - 4, 'cash payout takes coins');
+ok(build(base.concat([ev('cash', { m: 'k', c: 4, rp: 400 })])).stats.k.paidRp === 400, 'cash payout adds up in rupiah');
+const sNeg = build(base.concat([ev('bonus', { m: 'k', c: -5, why: 'x' })])).stats.k;
+ok(sNeg.coins === c0 - 5 && sNeg.xp === build(base).stats.k.xp, 'negative bonus lowers coins but not xp');
+ok(build(base.concat([ev('bonus', { m: 'k', c: 25 })])).stats.k.xp === build(base).stats.k.xp + 25, 'positive bonus adds xp');
+
+// del:1 records
+const withDel = build([kid('a'), kid('b'), rec('member', { id: 'b', del: 1 }, T0 + 99999), quest('qq'), rec('quest', { id: 'qq', del: 1 }, T0 + 99999)]);
+ok(withDel.members.length === 1 && withDel.quests.length === 0, 'del:1 hides members and quests');
+const reAdd = build([rec('member', { id: 'b', name: 'B', role: 'kid', del: 1 }, 10), rec('member', { id: 'b', name: 'B2', role: 'kid' }, 20)]);
+ok(reAdd.members.length === 1 && reAdd.members[0].name === 'B2', 'a later record brings a deleted one back');
+const oldLate = build([rec('member', { id: 'b', name: 'New', role: 'kid' }, 20), rec('member', { id: 'b', name: 'Old', role: 'kid' }, 10)]);
+ok(oldLate.members[0].name === 'New', 'latest timestamp wins even when it arrives first');
+
+// same ts, different ids
+const tie = [{ id: 'b', ts: 5, by: '', k: 'rec', d: { t: 'member', id: 'm', name: 'Second', role: 'kid' } }, { id: 'a', ts: 5, by: '', k: 'rec', d: { t: 'member', id: 'm', name: 'First', role: 'kid' } }];
+ok(build(tie).members[0].name === 'Second', 'same ts: the higher id is applied last');
+ok(build(tie.slice().reverse()).members[0].name === 'Second', 'same ts: order of arrival does not matter');
+ok(JF.merge(tie, tie).length === 2, 'same ts, different ids are both kept');
+
+// parseRow keeps rows it cannot read
+const bad1 = JF.parseRow({ id: 'x9', ts: '5', by: 'k', k: 'done', d: '{not json' });
+ok(bad1 && bad1.raw && bad1.id === 'x9', 'unreadable d is kept raw');
+ok(JF.toRow(bad1).d === '{not json', 'a raw row is written back exactly as read');
+const bad2 = JF.parseRow({ id: '', ts: '5', k: 'done', d: '{}' });
+ok(bad2 && bad2.raw && /^raw-/.test(bad2.id), 'row without an id is kept raw with a stable id');
+ok(JF.parseRow({ id: '', ts: '5', k: 'done', d: '{}' }).id === bad2.id, 'raw id is stable');
+ok(JF.build([bad1, bad2, kid('k')]).members.length === 1, 'state building skips raw rows');
+ok(JF.merge([bad1], [bad1]).length === 1, 'raw rows merge once');
+ok(JF.parseRow(null) === null, 'null is not a row');
+
+// Jakarta days
+const late = Date.UTC(2026, 11, 2, 23, 30); // 23:30 UTC on 2 Dec = 06:30 on 3 Dec in Jakarta
+ok(JF.zone(late).day === '2026-12-03' && JF.zone(late).h === 6 && JF.zone(late).mi === 30, 'Jakarta day at 23:30 UTC');
+ok(JF.zoneFallback(late).day === '2026-12-03' && JF.zoneFallback(late).h === 6, 'fallback gives the same Jakarta day');
+ok(JF.dayOf(late) === '2026-12-03' && JF.dayOf(late - 1) === '2026-12-03', 'dayOf uses Jakarta');
+ok(JF.dayOf(Date.UTC(2026, 11, 3, 16, 59)) === '2026-12-03' && JF.dayOf(Date.UTC(2026, 11, 3, 17, 0)) === '2026-12-04', 'day changes at 17:00 UTC');
+ok(JF.clock(late) === '06:30' && JF.hourOf(Date.UTC(2026, 11, 3, 17, 5)) === 0, 'clock and hour in Jakarta, midnight is 0');
+ok(JF.addDays('2026-12-31', 1) === '2027-01-01' && JF.isoDow('2026-12-03') === 4 && JF.daysBetween('2026-12-03', '2026-12-10') === 7, 'calendar days are plain dates');
+// early bird uses the Jakarta hour: 22:00 UTC is 05:00 in Jakarta
+const eb = dn('q', 'k', TODAY, 'eb', Date.UTC(2026, 11, 2, 22, 0));
+const ebS = build([kid('k'), quest('q'), eb, rv(eb.id, 1)]).stats.k;
+ok(ebS.badges.early === true, 'early bird counts the Jakarta hour');
+const ebL = dn('q', 'k', TODAY, 'ebl', Date.UTC(2026, 11, 3, 1, 0)); // 08:00 Jakarta
+ok(build([kid('k'), quest('q'), ebL, rv(ebL.id, 1)]).stats.k.badges.early === false, 'no early bird at 08:00');
+
+// bounty race between two kids, and a double tap
+const raceL = [kid('a'), kid('b'), par('p'), quest('bq', { who: 'any', c: 20 })];
+const ra = dn('bq', 'a', TODAY, 'ra', T0 + 1000), rb = dn('bq', 'b', TODAY, 'rb', T0 + 500);
+raceL.push(ra, rb, rv(ra.id, 1), rv(rb.id, 1));
+const SR = build(raceL);
+ok(SR.stats.b.coins === 10 && SR.stats.a.coins === 0, 'bounty: only the earlier kid gets the coins');
+const qa = JF.questsFor(SR, SR.byId.a, TODAY).find(x => x.q.id === 'bq');
+ok(qa.st === 'taken' && qa.taken.d.m === 'b', 'bounty: the later kid sees it taken');
+ok(SR.pending.length === 0, 'bounty: the lost one is not left waiting');
+const raceNew = build(raceL.filter(e => e.id !== rb.id && !(e.k === 'rev' && e.d.e === rb.id)));
+ok(raceNew.stats.a.coins === 10, 'bounty: without the other kid, the first still wins');
+const dbl = [kid('k'), quest('q', { c: 10 })]; const x1 = dn('q', 'k', TODAY, 'x1', T0 + 1), x2 = dn('q', 'k', TODAY, 'x2', T0 + 2);
+dbl.push(x1, x2, rv(x1.id, 1), rv(x2.id, 1));
+ok(build(dbl).stats.k.coins === 10, 'the same quest done twice in one day pays once');
+const dblRej = [kid('k'), quest('q', { c: 10 })]; const y1 = dn('q', 'k', TODAY, 'y1', T0 + 1), y2 = dn('q', 'k', TODAY, 'y2', T0 + 2);
+dblRej.push(y1, y2, rv(y1.id, 0), rv(y2.id, 1));
+ok(build(dblRej).stats.k.coins === 10, 'a sent-back quest can be done again and pays');
+
+// quest parts and colors are whitelisted
+ok(JF.part('evening') === 'evening' && JF.part('constructor') === 'day' && JF.part(undefined) === 'day', 'unknown part falls back to day');
+ok(JF.color('#0F9E8E') === '#0F9E8E' && JF.color('red;x') === '#999999' && JF.color('url(javascript:1)', '#111') === '#111', 'colors are checked');
+const oddPart = build([kid('k'), quest('q', { part: '"><img>' })]);
+ok(JF.questsFor(oddPart, oddPart.byId.k, TODAY).length === 1, 'a quest with an odd part still shows');
+
+// next birthdays across year end and 29 Feb
+const bS = (bdays) => build(bdays.map((b, i) => kid('m' + i, { bday: b })));
+let nb = JF.nextBirthdays(bS(['2015-01-02', '2010-12-31']), '2026-12-30');
+ok(nb[0].m.id === 'm1' && nb[0].day === '2026-12-31' && nb[0].inDays === 1 && nb[0].age === 16, 'birthday tomorrow, age 16');
+ok(nb[1].day === '2027-01-02' && nb[1].inDays === 3 && nb[1].age === 12, 'birthday after year end');
+nb = JF.nextBirthdays(bS(['2020-02-29']), '2026-12-30');
+ok(nb[0].day === '2027-02-28' && nb[0].age === 7, '29 Feb birthday is on 28 Feb in a normal year');
+nb = JF.nextBirthdays(bS(['2020-02-29']), '2027-12-30');
+ok(nb[0].day === '2028-02-29' && nb[0].age === 8, '29 Feb birthday is on 29 Feb in a leap year');
+nb = JF.nextBirthdays(bS(['2020-02-29']), '2028-02-29');
+ok(nb[0].inDays === 0, 'birthday today counts as 0 days');
+const agL = JF.agenda(bS(['2020-02-29']), '2027-02-27', 3);
+ok(agL[1].items.some(i => i.bday) && !agL[0].items.some(i => i.bday) && !agL[2].items.some(i => i.bday), 'agenda shows the 29 Feb birthday on 28 Feb');
+
+// connect link rules, as used by store.js (same pattern)
+const URL_RE = /^https:\/\/script\.google(usercontent)?\.com\//;
+ok(URL_RE.test('https://script.google.com/macros/s/x/exec') && URL_RE.test('https://script.googleusercontent.com/macros/echo?x=1'), 'Apps Script addresses pass');
+ok(!URL_RE.test('https://evil.example/script.google.com/') && !URL_RE.test('http://script.google.com/') && !URL_RE.test('https://script.google.com.evil.io/'), 'other addresses are refused');
+
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
