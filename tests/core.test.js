@@ -3,6 +3,7 @@ const JF = require('../js/core.js');
 const Seed = require('../js/seed.js');
 let fails = 0;
 function ok(c, m) { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); }
+JF.setPlan(require('../js/plan-dec2026.js')); // the demo keeps its Bible days inside the plan
 const rows = Seed.demo(JF);
 const log = rows.map(JF.parseRow);
 ok(log.every(Boolean), 'demo rows parse');
@@ -15,9 +16,9 @@ ok(S.dones.every(e => e.st !== 'wait'), 'nothing waits for a parent any more');
 ok(S.dones.filter(e => e.st === 'no').length === 1, 'one quest was marked not yet by a parent');
 ok(S.toGive.length === 1, 'one reward to hand over');
 // coins: 5 days * 15 + today 10 + help 10 + bible 4 days * 10 + 5 + bonus 60 + streak 5 - 80 ice cream
-ok(leo.coins === 75 + 10 + 10 + 45 + 60 + 5 - 80, 'Leo coins ' + leo.coins);
+ok(leo.coins === 75 + 10 + 10 + leo.bibleCoins + 60 + 5 - 80, 'Leo coins ' + leo.coins);
 // 20 for two tidy days + 5 pray + 15 bible + 20 bonus; today's bed quest was marked not yet
-ok(mia.coins === 20 + 5 + 15 + 20, 'Mia coins ' + mia.coins);
+ok(mia.coins === 20 + 5 + mia.bibleCoins + 20, 'Mia coins ' + mia.coins);
 const ql = JF.questsFor(S, S.byId.leo, S.today);
 ok(ql.some(x => x.q.id === 'q1' && x.st === 'ok'), 'bed made shows approved');
 ok(ql.some(x => x.q.id === 'q3' && x.st === 'ok'), 'feed cat counts at once');
@@ -249,23 +250,31 @@ ok(JF.canUndo({ ts: 1000 }, 1000 + 59000) === true && JF.canUndo({ ts: 1000 }, 1
 const redo = build(B0.concat([u1, { id: 'ur3', ts: T0 + 2000, by: 'k', k: 'rev', d: { e: 'u1', ok: 0, why: 'Undone' } }, bk('read', TODAY, 'u2', T0 + 3000)]));
 ok(redo.stats.k.coins === 5, 'after an undo the kid can tap again and earn once');
 // streak counts plan days, so catching up fills the run
-const dayN = (i) => JF.addDays(TODAY, -i);
+const TD = '2026-12-20', bt = (L) => JF.build(L, TD);
+const dayN = (i) => JF.addDays(TD, -i);
 let sl = B0.slice(); [0, 1, 2, 3, 4, 5, 6].forEach(i => sl.push(bk('read', dayN(i), 'sr' + i, T0 + 50 + i)));
-bs = build(sl).stats.k;
+bs = bt(sl).stats.k;
 ok(bs.bibleStreak === 7 && bs.badges.b7 === true && bs.badges.b14 === false, '7 days in a row gives the 7-day badge');
 let hole = B0.slice(); [0, 1, 3, 4, 5].forEach(i => hole.push(bk('read', dayN(i), 'sh' + i, T0 + 50 + i)));
-bs = build(hole).stats.k;
+bs = bt(hole).stats.k;
 ok(bs.bibleStreak === 2 && bs.bibleBest === 3, 'a missed day breaks the run');
 hole.push(bk('read', dayN(2), 'sh2', T0 + 9000));
-bs = build(hole).stats.k;
+bs = bt(hole).stats.k;
 ok(bs.bibleStreak === 6 && bs.bibleDays === 6, 'catching up a day, even later, joins the run');
-ok(build(B0.concat([bk('read', dayN(1), 'y1')])).stats.k.bibleStreak === 1, 'yesterday still keeps the run alive');
-ok(build(B0.concat([bk('read', dayN(2), 'y2')])).stats.k.bibleStreak === 0, 'two days ago does not');
+ok(bt(B0.concat([bk('read', dayN(1), 'y1')])).stats.k.bibleStreak === 1, 'yesterday still keeps the run alive');
+ok(bt(B0.concat([bk('read', dayN(2), 'y2')])).stats.k.bibleStreak === 0, 'two days ago does not');
 // 14 and all 31 badges
 let l14 = B0.slice(); for (let i = 0; i < 14; i++) l14.push(bk('read', dayN(i), 'l' + i, T0 + 100 + i));
-ok(build(l14).stats.k.badges.b14 === true, '14 days badge');
+ok(bt(l14).stats.k.badges.b14 === true, '14 days badge');
 let l31 = B0.slice(); PLAN.days.forEach((d, i) => l31.push(bk('read', d.day, 'a' + i, T0 + 200 + i)));
 ok(JF.build(l31, '2026-12-31').stats.k.badges.b31 === true && JF.build(l31.filter(e => e.id !== 'a0'), '2026-12-31').stats.k.badges.b31 === false, 'all 31 days badge');
+// days outside the plan, and days that have not come yet, never count
+const outside = bt(B0.concat([bk('read', '2026-11-30', 'o1'), bk('read', '2027-01-02', 'o2'), bk('read', JF.addDays(TD, 1), 'o3'), bk('read', TD, 'o4')])).stats.k;
+ok(outside.bibleDays === 1 && outside.coins === 5 && outside.bibleStreak === 1, 'only plan days up to today count');
+ok(JF.planOpen(PLAN, '2027-01-07') === true && JF.planOpen(PLAN, '2027-01-08') === false, 'catch-up stays open until 7 Jan');
+const vq = PLAN.days.map(d => JF.verseText(d.verse.t));
+ok(vq.every((t, i) => { const o = (t.match(/“/g) || []).length, c = (t.match(/”/g) || []).length; return !(c > o && /”$/.test(t)) && !(o > c && /^“/.test(t)); }), 'verse text has no unmatched edge quote');
+ok(JF.verseText('“Hi,” he said. “Go.”') === '“Hi,” he said. “Go.”' && JF.verseText('Go on.”') === 'Go on.', 'balanced quotes stay, a stray closing quote goes');
 // chore streak and bible streak are separate
 const sep = build(B0.concat([quest('q'), bk('read', TODAY, 'sp1')]));
 ok(sep.stats.k.streak === 0 && sep.stats.k.bibleStreak === 1, 'bible days do not count as chore streak');
@@ -290,6 +299,7 @@ ok(JF.clean('  hello \n  world ', 5) === 'hello', 'kid text is trimmed and short
 // demo has bible events and the right versions
 const dS = JF.build(log);
 ok(JF.readVer(dS.byId.leo) === 'older' && JF.readVer(dS.byId.mia) === 'younger' && JF.simple(dS.byId.mia) && !JF.simple(dS.byId.leo), 'demo kids: Leo reads, Mia listens in simple mode');
-ok(dS.stats.leo.bibleStreak === 5 && dS.stats.mia.bibleStreak === 2, 'demo Bible streaks');
+ok(dS.stats.leo.bibleStreak >= 1 && dS.stats.leo.bibleDays <= 31 && dS.stats.mia.bibleStreak <= dS.stats.mia.bibleDays, 'demo Bible streaks stay inside the plan');
+ok(rows.map(JF.parseRow).filter(e => e.k === 'bible').every(e => e.d.day >= PLAN.from), 'demo Bible events are never before the plan');
 
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);

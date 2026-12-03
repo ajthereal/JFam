@@ -97,12 +97,22 @@
     if (i < 0) { i = state === 'after' ? plan.days.length - 1 : 0; }
     return { state: state, i: i, day: plan.days[i].day, d: plan.days[i] };
   };
+  // Verse text for display. The page adds its own quotation marks, so one unmatched curly quote at an edge is dropped.
+  JF.verseText = function (t) {
+    t = String(t || '');
+    var o = (t.match(/“/g) || []).length, c = (t.match(/”/g) || []).length;
+    if (c > o && /”$/.test(t)) t = t.slice(0, -1);
+    if (o > c && /^“/.test(t)) t = t.slice(1);
+    return t;
+  };
+  // Catch-up stays open for 7 days after the last plan day, then the plan is read-only.
+  JF.planOpen = function (plan, today) { return !!plan && today <= JF.addDays(plan.to, 7); };
   // This week's verse (Sunday to Saturday): the key verse of the Sunday that starts the week, or of the first plan day.
   JF.weekVerse = function (plan, day) {
     if (!plan || day < plan.from || day > plan.to) return null;
     var sun = JF.addDays(day, -(JF.isoDow(day) % 7));
     var pd = JF.planDay(plan, sun < plan.from ? plan.from : sun);
-    return pd && pd.d.verse ? { ref: pd.d.verse.ref, t: pd.d.verse.t } : null;
+    return pd && pd.d.verse ? { ref: pd.d.verse.ref, t: JF.verseText(pd.d.verse.t) } : null;
   };
 
   /* ---------- log ---------- */
@@ -273,6 +283,9 @@
     var bibleC = 0, bdays = {};
     for (var bk in S.bibleBy) {
       var bp = bk.split('|'); if (bp[1] !== mid) continue;
+      var bpl = JF.plan(bp[0]);
+      if (bpl && (bp[2] < bpl.from || bp[2] > bpl.to)) continue; // only days of the plan count
+      if (bp[2] > S.today) continue; // a day that has not come yet never counts
       var bb = S.bibleBy[bk];
       if (bb.read) { bibleC += JF.BIBLE_COINS.read; bdays[bp[2]] = 1; }
       if (bb.pray) { bibleC += JF.BIBLE_COINS.pray; bdays[bp[2]] = 1; }
@@ -310,7 +323,7 @@
       shop: S.buys.some(function (e) { return e.d.m === mid && e.st !== 'refunded'; }),
       saver: !!(goal && Number(goal.rp) > 0 && rp >= Number(goal.rp)) || S.goals.some(function (g) { return g.m === mid && g.reached; }),
       l5: lv.lvl >= 5, l10: lv.lvl >= 10,
-      b7: bbest >= 7, b14: bbest >= 14, b31: blist.length >= 31
+      b7: bbest >= 7, b14: bbest >= 14, b31: blist.length >= (JF.plan() ? JF.plan().days.length : 31)
     };
     return {
       done: ok.length, earned: earned, bibleCoins: bibleC, bibleDays: blist.length, bibleStreak: bcur, bibleBest: bbest, xp: xp, coins: coins, rp: rp, spent: spent, paid: paid, paidRp: paidRp,

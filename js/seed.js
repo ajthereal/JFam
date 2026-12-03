@@ -39,9 +39,9 @@
   function demo(JF) {
     var today = JF.dayOf();
     var fam = [
-      { id: 'dad', name: 'Dad', role: 'parent', emoji: '🦁', color: '#0F9E8E', bday: '1985-03-12' },
-      { id: 'mum', name: 'Mum', role: 'parent', emoji: '🌻', color: '#E2577A', bday: '1986-07-05' },
-      { id: 'leo', name: 'Leo', role: 'kid', emoji: '🐉', color: '#3E6FE0', bday: '2016-11-17', read: 'older' },
+      { id: 'dad', name: 'Dad', role: 'parent', emoji: '🦁', color: '#0F9E8E', bday: '1980-02-02' },
+      { id: 'mum', name: 'Mum', role: 'parent', emoji: '🌻', color: '#E2577A', bday: '1982-09-09' },
+      { id: 'leo', name: 'Leo', role: 'kid', emoji: '🐉', color: '#3E6FE0', bday: '2015-08-21', read: 'older' },
       { id: 'mia', name: 'Mia', role: 'kid', emoji: '🦄', color: '#9A5BE0', bday: JF.addDays(today, 9).replace(/^\d{4}/, '2020'), read: 'younger' }
     ];
     var out = seed(JF, fam, JF.addDays(today, -6), 'dad');
@@ -57,7 +57,8 @@
       return e;
     }
     function bible(m, what, dOff, h, note) {
-      var d = { m: m, day: JF.addDays(today, dOff), plan: 'dec2026', what: what };
+      var day = JF.addDays(today, dOff), pl = JF.plan(); if (pl && day < pl.from) return; // never before the plan starts
+      var d = { m: m, day: day, plan: 'dec2026', what: what };
       if (note) d.note = note;
       out.push({ id: JF.uid('e'), ts: at(dOff, h), by: m, k: 'bible', d: d });
     }

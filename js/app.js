@@ -331,7 +331,7 @@
     var m = me(), sm = simple(m);
     var mine = myAgenda(m, 1);
     var verse = weekVerse(), pr = S.prayers.filter(function (p) { return !p.ans; });
-    var fam = '<div class="sec"><h2>Family</h2></div>' + (verse ? '<div class="verse"><div class="small" style="font-weight:800;opacity:.85;margin-bottom:8px">Verse of the week</div><q>' + esc(verse.t) + '</q><div class="ref">' + esc(verse.ref || '') + '</div></div>' : '') +
+    var fam = '<div class="sec"><h2>Family</h2></div>' + (verse ? '<div class="verse"><div class="small" style="font-weight:800;opacity:.85;margin-bottom:8px">Verse of the week</div><q>' + esc(JF.verseText(verse.t)) + '</q><div class="ref">' + esc(verse.ref || '') + '</div></div>' : '') +
       '<div class="card"><div class="row" style="margin-bottom:6px"><h3 class="grow">Prayer wall</h3><button class="btn sm alt" data-a="addpray">Add a prayer</button></div>' +
       (pr.length ? pr.slice(0, 6).map(function (p) { var who = S.byId[p.by]; return '<div class="prayer">' + (who ? av(who, 'sm') : '<span class="av sm">🙏</span>') + '<div class="grow"><div class="txt">' + esc(p.text) + '</div></div></div>'; }).join('') : '<div class="empty">Nothing yet. Add something to pray about.</div>') + '</div>';
     var left = hero(m) + goalCard(m) + badgeCard(m, sm);
@@ -459,7 +459,7 @@
     var pl = planAll();
     if (!pl) return '<div class="card"><div class="empty"><span class="big">📖</span>The Bible plan did not load on this device. Close JFam and open it again while online.</div></div>';
     var pn = planNow(), verse = pn.d.verse;
-    var top = '<div class="verse b"><div class="small" style="font-weight:800;opacity:.85;margin-bottom:8px">' + (pn.state === 'in' ? 'Today\'s verse' : pn.state === 'before' ? 'The plan starts ' + esc(fmtDay(pl.from, { day: 'numeric', month: 'long' })) : 'Last day of the plan') + ' · ' + esc(pn.d.title) + '</div><q>' + esc(verse.t) + '</q><div class="ref">' + esc(verse.ref) + '</div></div>' +
+    var top = '<div class="verse b"><div class="small" style="font-weight:800;opacity:.85;margin-bottom:8px">' + (pn.state === 'in' ? 'Today\'s verse' : pn.state === 'before' ? 'The plan starts ' + esc(fmtDay(pl.from, { day: 'numeric', month: 'long' })) : 'Last day of the plan') + ' · ' + esc(pn.d.title) + '</div><q>' + esc(JF.verseText(verse.t)) + '</q><div class="ref">' + esc(verse.ref) + '</div></div>' +
       '<div class="fam"><b>Family talk tonight</b><p>' + esc(pn.d.family) + '</p></div>' +
       '<button class="btn wide" data-a="bfam" style="margin-bottom:6px">Read today\'s together</button>';
     var cards = S.kids.map(function (k) {
@@ -551,7 +551,9 @@
       if (b.pray) { pr++; ids.pray.push(b.pray); }
     });
     var allR = kids.length && rd === kids.length, allP = kids.length && pr === kids.length;
+    var future = day > S.today, closed = !JF.planOpen(planAll(), S.today), locked = future || closed;
     function btn(what, ic, label, doneLabel, on, evs) {
+      if (locked && !on) return '<div style="display:flex;flex-direction:column;gap:6px"><button class="ender' + (young ? ' big' : '') + '" disabled><span class="em" aria-hidden="true">' + ic + '</span>' + (future ? 'Opens on ' + esc(fmtDay(day, { weekday: 'short', day: 'numeric', month: 'short' })) : 'Plan finished') + '</button></div>';
       var canUndo = on && evs.length && evs.every(function (e) { return JF.canUndo(e); });
       return '<div style="display:flex;flex-direction:column;gap:6px"><button class="ender' + (young ? ' big' : '') + (on ? ' on' : '') + '" data-a="btap" data-w="' + what + '" data-d="' + esc(day) + '"' + (on ? ' disabled' : '') + '><span class="em" aria-hidden="true">' + ic + '</span>' + (on ? '✓ ' + doneLabel : label) + (on ? '<small>' + (what === 'read' ? '+' + JF.BIBLE_COINS.read : '+' + JF.BIBLE_COINS.pray) + (simple(me()) ? ' stars' : ' coins') + '</small>' : '') + '</button>' +
         (canUndo ? '<button class="btn sm alt" data-a="bundo" data-e="' + evs.map(function (e) { return e.id; }).join(',') + '">↩︎ Undo</button>' : '') + '</div>';
@@ -564,7 +566,7 @@
   function bibleOlder(d, m, day) {
     var b = m ? JF.bibleOf(S, m.id, day) : {}, note = b.note ? b.note.d.note || '' : '';
     var answer = V.bible.fam ? '' : '<div class="sticker think"><span class="lab">✍️ My answer</span><textarea id="ans" placeholder="Write what you think. Mum and Dad can read it." aria-label="My answer" maxlength="600">' + esc(note) + '</textarea><button class="btn sm alt" data-a="bnote" style="margin-top:8px">Save my answer</button>' + (note ? '<span class="small mute" style="font-weight:700;margin-left:10px">Saved</span>' : '') + '</div>';
-    return '<div class="verse b"><div class="small" style="font-weight:800;opacity:.85;margin-bottom:8px">Key verse</div><q>' + esc(d.verse.t) + '</q><div class="ref">' + esc(d.verse.ref) + '</div></div>' +
+    return '<div class="verse b"><div class="small" style="font-weight:800;opacity:.85;margin-bottom:8px">Key verse</div><q>' + esc(JF.verseText(d.verse.t)) + '</q><div class="ref">' + esc(d.verse.ref) + '</div></div>' +
       passageHtml(d) +
       '<div class="sticker story"><span class="lab">🔎 What\'s happening</span><p>' + esc(d.older.story) + '</p></div>' +
       '<div class="sticker think"><span class="lab">💭 Think about it</span><p>' + esc(d.older.think) + '</p></div>' +
@@ -610,6 +612,8 @@
     return '<div style="max-width:760px;margin:0 auto">' + head('Bible time') + strip + (line ? '<div class="frie">' + esc(line) + '</div>' : '') + titleCard + (young ? bibleYounger(d) : bibleOlder(d, fam ? null : m, day)) + enders(kids, day, young) + '</div>';
   }
   function bibleTap(what, day) {
+    if (day > S.today) { U.toast('That day has not come yet. It opens on ' + fmtDay(day, { weekday: 'long', day: 'numeric', month: 'short' }) + '.', true); return; }
+    if (!JF.planOpen(planAll(), S.today)) { U.toast('The December plan is finished, so it is read-only now. You can still read every day.', true); return; }
     var fam = V.bible && V.bible.fam, kids = fam ? S.kids : [me()], n = 0, c = 0;
     kids.forEach(function (k) {
       if (!k || JF.bibleOf(S, k.id, day)[what]) return;
@@ -964,6 +968,7 @@
     };
     var d = U.$('[data-x="del"]', v); if (d) d.onclick = function () { U.confirm('Delete this quest?', '"' + q.title + '" goes away. Coins already earned stay.', 'Delete', function () { var o = copy(q); o.del = 1; ST.rec('quest', o); questsSheet(); }); };
   }
+  var PINLOCK = { n: 0, until: 0 };
   function pinSheet(m, mode, after) {
     var pin = '', first = '';
     function body(msg) {
@@ -977,6 +982,7 @@
     v.addEventListener('click', function (e) {
       var b = e.target.closest('[data-k]'); if (!b) return;
       var k = b.getAttribute('data-k');
+      if (mode !== 'set' && Date.now() < PINLOCK.until) { pin = ''; draw('Too many tries. Wait ' + Math.ceil((PINLOCK.until - Date.now()) / 1000) + ' seconds, then try again.'); return; }
       if (k === '⌫') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k;
       draw();
       if (pin.length < 4) return;
@@ -986,13 +992,20 @@
         ST.hashPin(m.id, pin).then(function (h) { var o = copy(m); o.pin = h; ST.rec('member', o); ST.unlock(m.id); U.closeSheet(); U.toast('PIN saved'); if (after) after(m); });
       } else {
         ST.hashPin(m.id, pin).then(function (h) {
-          if (h === m.pin) { ST.unlock(m.id); U.closeSheet(); if (after) after(m); }
-          else { pin = ''; draw('Wrong PIN. Try again'); U.$('.pindots', v).classList.add('shake'); }
+          if (h === m.pin) { PINLOCK.n = 0; ST.unlock(m.id); U.closeSheet(); if (after) after(m); }
+          else { pin = ''; PINLOCK.n++; if (PINLOCK.n >= 5) { PINLOCK.n = 0; PINLOCK.until = Date.now() + 30000; draw('Too many tries. Wait 30 seconds, then try again.'); } else draw('Wrong PIN. Try again'); U.$('.pindots', v).classList.add('shake'); }
         });
       }
     });
   }
+  // Kids only ever see a plain status line, never the address or the secret code.
+  function syncStatusSheet() {
+    var st = ST.sync, n = ST.pendingCount();
+    var msg = ST.demo ? 'This is a sample family. Nothing is kept.' : !ST.conn ? 'Not saved yet. It is kept on this phone for now.' : st.state === 'err' ? 'Not saved yet, will retry. ' + st.msg : n ? 'Not saved yet, will retry.' : st.state === 'busy' ? 'Saving…' : st.at ? 'Saved' : 'Connecting…';
+    U.sheet('Saving', '<p style="font-weight:700;margin-top:0">' + esc(msg) + '</p><div class="foot"><button class="btn" data-close>OK</button></div>');
+  }
   function syncSheet() {
+    if (kidMe() || (kidOwned() && !(isParent() && ST.unlocked(me().id)))) { syncStatusSheet(); return; }
     var st = ST.sync, n = ST.pendingCount();
     var status = ST.demo ? 'This is a sample family. Nothing you do here is kept.' : !ST.conn ? 'Not connected. Everything is kept on this device only.' :
       st.state === 'err' ? st.msg : st.state === 'busy' ? 'Syncing now…' : st.at ? 'Last synced at ' + clock(st.at) + (n ? '. ' + n + ' change' + (n > 1 ? 's' : '') + ' waiting to sync.' : '. Everything is saved in your Sheet.') : 'Connecting…';
@@ -1193,7 +1206,11 @@
     addmember: function () { memberSheet(null); },
     link: function () { linkSheet(); },
     sound: function () { try { localStorage.setItem('jf-sound', U.soundOn() ? '0' : '1'); } catch (e) {} render(); U.chime(); },
-    syncinfo: function () { syncSheet(); },
+    syncinfo: function () {
+      if (kidMe()) { syncStatusSheet(); return; }
+      if (kidOwned() && !(isParent() && ST.unlocked(me().id))) { parentGate(syncSheet); return; }
+      syncSheet();
+    },
     syncnow: function () { ST.syncNow(); },
     hidenote: function () { V.hashNote = ''; render(); },
     badge: function (d) { var b = JF.BADGES.filter(function (x) { return x.id === d.v; })[0]; if (b) U.toast(b.e + ' ' + b.t + '. ' + b.h); },
