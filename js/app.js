@@ -12,47 +12,16 @@
   var EV_EMO = ['📅', '🚐', '🏫', '⛪', '🏊', '🎾', '🦷', '🩺', '🎂', '✈️', '🍽️', '🎹', '⚽', '🛒', '👵', '🎉', '📝', '🌙'];
   var MEMBER_EMO = ['🦁', '🌻', '🐉', '🦄', '🐻', '🐼', '🦊', '🐯', '🐨', '🐸', '🦋', '🐬', '🦖', '🐧', '🌸', '⭐'];
   var COLORS = ['#0F9E8E', '#E2577A', '#3E6FE0', '#9A5BE0', '#F08A24', '#D94A3B', '#2E9E4F', '#C2417F'];
+  var COLORNAME = { '#0F9E8E': 'Teal', '#E2577A': 'Pink', '#3E6FE0': 'Blue', '#9A5BE0': 'Purple', '#F08A24': 'Orange', '#D94A3B': 'Red', '#2E9E4F': 'Green', '#C2417F': 'Magenta' };
   var DAYN = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   var PARTS = { morning: ['🌅', 'Morning'], day: ['☀️', 'During the day'], evening: ['🌙', 'Evening'] };
 
   function me() { return S && S.byId[ST.me] && !S.byId[ST.me].del ? S.byId[ST.me] : null; }
   function isParent() { var m = me(); return !!(m && m.role === 'parent'); }
   function name(id) { var m = S.byId[id]; return m ? m.name : 'Someone'; }
-  function av(m, cls) { if (!m) return ''; return '<span class="av ' + (cls || '') + '" aria-hidden="true">' + esc(String(m.name || '?').trim().charAt(0).toUpperCase() || '?') + '</span>'; }
+  function av(m, cls) { if (!m) return ''; return '<span class="av ' + (cls || '') + '" style="--c:' + col(m) + '" aria-hidden="true">' + esc(m.emoji || '🙂') + '</span>'; }
   function coin(n) { return '<span class="coin num">' + (n > 0 ? '' : '') + esc(n) + '</span>'; }
-  // Chrome icons: simple stroke SVGs. Quest, reward and Bible emoji are the family's own content and stay as emoji.
-  var IC = {
-    home: '<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',
-    book: '<path d="M3 5.5c3-1.5 6-1 9 1 3-2 6-2.5 9-1v13c-3-1.5-6-1-9 1-3-2-6-2.5-9-1z"/><path d="M12 6.5v13"/>',
-    calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
-    list: '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
-    heart: '<path d="M12 20s-8-4.9-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15.1 12 20 12 20z"/>',
-    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
-    gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8c-1.5-4-6-3.5-5 -1s4 1 5 1zM12 8c1.5-4 6-3.5 5-1s-4 1-5 1z"/>',
-    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
-    check: '<path d="M4 12.5l5 5L20 6.5"/>',
-    left: '<path d="M15 5l-7 7 7 7"/>',
-    right: '<path d="M9 5l7 7-7 7"/>',
-    undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
-    close: '<path d="M6 6l12 12M18 6L6 18"/>',
-    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
-    swap: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>',
-    flame: '<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>',
-    speaker: '<path d="M4 10h4l6-5v14l-6-5H4z"/><path d="M17.5 8.5a5 5 0 0 1 0 7"/>',
-    hands: '<path d="M12 3L7 13c-1.500 4 .5 7.500 4 8h1zM12 3l5 10c1.500 4-.5 7.500-4 8h-1z"/>',
-    stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>'
-  };
-  function ic(n, c) { return '<svg class="ico' + (c ? ' ' + c : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[n] + '</svg>'; }
-  // The JFam mark: cross, a gold light beside it, four of us on one curve. The small version is the same drawing with heavier lines.
-  function jlogo(size, cls, small) {
-    var inner = small
-      ? '<path class="i" d="M80 14 V44 M69 25 H91" fill="none" stroke-width="8" stroke-linecap="round"/><circle class="jo" cx="104" cy="34" r="8"/><circle class="b" cx="40" cy="80" r="16"/><circle class="c" cx="70" cy="74" r="16"/><circle class="g" cx="100" cy="88" r="12"/><circle class="a" cx="124" cy="94" r="10"/><path class="i" d="M26 110 C52 142 110 144 138 114" fill="none" stroke-width="12" stroke-linecap="round"/>'
-      : '<rect class="t" width="160" height="160" rx="40"/><path class="i" d="M80 14 V44 M69 25 H91" fill="none" stroke-width="6" stroke-linecap="round"/><circle class="halo" cx="104" cy="34" r="13"/><circle class="jo" cx="104" cy="34" r="6.5"/><circle class="b" cx="40" cy="80" r="15"/><circle class="c" cx="70" cy="74" r="15"/><circle class="g" cx="100" cy="88" r="11"/><circle class="a" cx="124" cy="94" r="9"/><path class="i" d="M26 110 C52 142 110 144 138 114" fill="none" stroke-width="10" stroke-linecap="round"/>';
-    return '<svg class="jlogo' + (cls ? ' ' + cls : '') + '" width="' + size + '" height="' + size + '" viewBox="0 0 160 160"' + (small ? ' aria-hidden="true"' : ' role="img" aria-label="JFam logo"') + '>' + inner + '</svg>';
-  }
-  // The line under the wordmark comes from the family's own Sheet (setting "tagline"), so no names live in this public repo.
-  function tagLine() { var t = S && S.set && S.set.tagline ? String(S.set.tagline) : ''; return t ? '<p class="tag-line">' + esc(t) + '</p>' : ''; }
-  function bar(pct, cls) { return '<div class="bar' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><i style="width:' + (Math.max(0, Math.min(1, pct)) * 100).toFixed(1) + '%"></i></div>'; }
+  function col(m) { return JF.color(m && m.color, '#8A6D5A'); }
   // Calendar days are plain dates: always format them in UTC so the device time zone cannot move them.
   function fmtDay(d, o) { var x = Object.assign({ timeZone: 'UTC' }, o); return JF.parseDay(d).toLocaleDateString('en-GB', x); }
   function dayLabel(d) {
@@ -178,18 +147,17 @@
   }
 
   function topBar() {
-    var m = me(), par = isParent(), titles = { agenda: 'Family agenda', lists: 'Lists', shop: par ? 'Rewards' : 'Shop', family: 'Family', bible: 'Bible', me: 'Me' };
-    var home = V.tab === 'home', kidHome = home && !par, st = S.stats[m.id], sm = simple(m);
-    var sub = fmtDay(S.today, { weekday: 'short', day: 'numeric', month: 'short' });
-    var big = home ? (par ? esc(greet()) : 'Hi ' + esc(m.name) + '!') : esc(titles[V.tab]);
+    var m = me(), par = isParent(), titles = { home: greet() + ',', agenda: 'Family agenda', lists: 'Lists', shop: par ? 'Rewards' : 'Shop', family: 'Family', bible: 'Bible', me: 'Me' };
+    var big = V.tab === 'home' ? esc(m.name) : esc(titles[V.tab]);
+    var sub = V.tab === 'home' ? titles.home : fmtDay(S.today, { weekday: 'short', day: 'numeric', month: 'short' });
     // On a child's own phone the face is not a picker. A parent steps in with their PIN, and steps back out with the same button.
     var o = ownerMember(), btn;
-    if (o && o.role === 'kid' && !par) btn = '<button class="me-btn lockd" data-a="parentin" aria-label="Parent area, needs a PIN">' + esc(m.emoji) + '<span class="badge-i">' + ic('lock') + '</span></button>';
-    else if (o && o.role === 'kid' && par) btn = '<button class="me-btn" data-a="backowner" aria-label="Back to ' + esc(o.name) + '">' + esc(m.emoji) + '<span class="badge-i">' + ic('swap') + '</span></button>';
-    else btn = '<button class="me-btn" data-a="who" aria-label="Switch person (now ' + esc(m.name) + ')">' + esc(m.emoji) + '<span class="badge-i">' + ic('swap') + '</span></button>';
-    var chip = kidHome ? '<span class="chipc num" aria-label="' + st.coins + (sm ? ' stars' : ' coins') + '">' + (sm ? '<svg class="ico s" viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--gold)" d="M12 2.5l2.9 6.1 6.6.8-4.9 4.5 1.3 6.6L12 17.2 6.1 20.5l1.3-6.6L2.5 9.4l6.6-.8z"/></svg>' : '<svg class="ico s" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="var(--gold)"/></svg>') + st.coins + '</span>' : '';
-    return '<header class="top">' + (kidHome ? jlogo(40, 'jl', true) : '') + '<div class="hello"><div class="mute">' + sub + '</div><h1>' + big + '</h1></div>' + chip + btn + syncPill() + '</header>';
+    if (o && o.role === 'kid' && !par) btn = '<button class="me-btn lockd" style="background:color-mix(in srgb,' + col(m) + ' 22%, var(--card))" data-a="parentin" aria-label="Parent area, needs a PIN">' + esc(m.emoji) + '</button>';
+    else if (o && o.role === 'kid' && par) btn = '<button class="me-btn" style="background:color-mix(in srgb,' + col(m) + ' 22%, var(--card))" data-a="backowner" aria-label="Back to ' + esc(o.name) + '">' + esc(m.emoji) + '</button>';
+    else btn = '<button class="me-btn" style="background:color-mix(in srgb,' + col(m) + ' 22%, var(--card))" data-a="who" aria-label="Switch person (now ' + esc(m.name) + ')">' + esc(m.emoji) + '</button>';
+    return '<header class="top">' + btn + '<div class="hello"><div class="mute">' + sub + '</div><h1>' + big + '</h1></div>' + syncPill() + '</header>';
   }
+
   function syncPill() {
     var cls = '', txt;
     var n = ST.pendingCount();
@@ -201,7 +169,7 @@
     else if (ST.sync.at && ST.legacy) { cls = 'busy'; txt = 'Old save method'; }
     else if (ST.sync.at) { cls = 'ok'; txt = 'Synced'; }
     else txt = 'Connecting';
-    return '<button class="pill ' + cls + '" data-a="syncinfo" aria-label="Sync status, ' + txt + '"><i class="dot"></i><span class="t">' + txt + '</span></button>';
+    return '<button class="pill ' + cls + '" data-a="syncinfo" aria-label="Sync status, ' + txt + '"><i class="dot"></i>' + txt + '</button>';
   }
   function banners() {
     var out = '';
@@ -214,15 +182,16 @@
   }
   function tabBar() {
     var par = isParent();
-    var T = par ? [['home', 'home', 'Home', S.toGive.length], ['bible', 'book', 'Bible'], ['agenda', 'calendar', 'Agenda'], ['lists', 'list', 'Lists'], ['family', 'heart', 'Family']]
-      : [['home', 'sun', 'Today'], ['shop', 'gift', 'Shop'], ['me', 'user', 'Me']];
+    var T = par ? [['home', '🏠', 'Home', S.toGive.length], ['bible', '📖', 'Bible'], ['agenda', '📅', 'Agenda'], ['lists', '📝', 'Lists'], ['family', '💛', 'Family']]
+      : [['home', '⭐', 'Today'], ['shop', '🎁', 'Shop'], ['me', me().emoji, 'Me']];
     return '<div class="in">' + T.map(function (t) {
-      return '<button class="tab' + (V.tab === t[0] ? ' on' : '') + '" data-a="tab" data-v="' + t[0] + '"' + (V.tab === t[0] ? ' aria-current="page"' : '') + '>' + ic(t[1]) + '<span>' + t[2] + '</span>' + (t[3] ? '<span class="badge num" aria-label="' + t[3] + ' waiting">' + t[3] + '</span>' : '') + '</button>';
+      return '<button class="tab' + (V.tab === t[0] ? ' on' : '') + '" data-a="tab" data-v="' + t[0] + '"' + (V.tab === t[0] ? ' aria-current="page"' : '') + '><span class="ic" aria-hidden="true">' + t[1] + '</span>' + t[2] + (t[3] ? '<span class="badge num" aria-label="' + t[3] + ' waiting">' + t[3] + '</span>' : '') + '</button>';
     }).join('') + '</div>';
   }
+
   /* ================= first run ================= */
   function welcomeView() {
-    return '<div class="welcome">' + jlogo(120) + '<h1 class="wm">JFam</h1>' + tagLine() +
+    return '<div class="welcome"><div class="logo" aria-hidden="true">🏡</div><h1>JFam</h1>' +
       '<p>Chores turn into quests, quests turn into pocket money, and the whole family\'s week sits in one place.</p>' +
       '<div class="card"><h3>Connect to your family Sheet</h3><ol class="steps"><li>Open HQ and tap Sync. It shows your Apps Script address and secret code.</li><li>Copy each one and paste it below.</li><li>Tap Connect. Your family is already waiting.</li></ol>' +
       '<p class="small" style="margin:14px 0 4px">A connect link from Worship or another JFam phone works in the address box too.</p>' +
@@ -231,32 +200,36 @@
       '<button class="btn wide" data-a="connect">Connect</button></div>' +
       '<button class="btn alt wide" data-a="demo">Look around with a sample family</button></div>';
   }
-  function loadingView() { return '<div class="welcome">' + jlogo(96) + '<h2>Opening your family…</h2><p>Reading your Sheet.</p></div>'; }
+  function loadingView() { return '<div class="welcome"><div class="logo" aria-hidden="true">🏡</div><h2>Opening your family…</h2><p>Reading your Sheet.</p></div>'; }
   function setupView() {
     var rows = [['parent', '🦁'], ['parent', '🌻'], ['kid', '🐉'], ['kid', '🦄']];
-    return '<div class="welcome">' + jlogo(96) + '<h1 class="wm">JFam</h1>' + tagLine() + '<h2 style="margin-bottom:6px">Who\'s in your family?</h2><p>Type the names the way you call each other at home. You can change everything later.</p>' +
+    return '<div class="welcome"><div class="logo" aria-hidden="true">👨‍👩‍👦‍👧</div><h1>Who\'s in your family?</h1><p>Type the names the way you call each other at home. You can change everything later.</p>' +
       (ST.sync.state === 'err' ? '<div class="banner" role="alert">' + esc(ST.sync.msg) + '</div>' : '') +
       '<div class="card" id="setup">' + rows.map(function (r, i) {
-        return '<div class="row" style="margin-bottom:10px"><span class="av n" aria-hidden="true">' + r[1] + '</span><input type="text" name="n' + i + '" placeholder="' + (r[0] === 'parent' ? 'Parent' : 'Child') + ' name" autocomplete="off"><select name="r' + i + '" style="width:110px"><option value="parent"' + (r[0] === 'parent' ? ' selected' : '') + '>Parent</option><option value="kid"' + (r[0] === 'kid' ? ' selected' : '') + '>Child</option></select></div>';
+        return '<div class="row" style="margin-bottom:10px"><span class="av" style="--c:' + COLORS[i] + '">' + r[1] + '</span><input type="text" name="n' + i + '" placeholder="' + (r[0] === 'parent' ? 'Parent' : 'Child') + ' name" autocomplete="off"><select name="r' + i + '" style="width:110px"><option value="parent"' + (r[0] === 'parent' ? ' selected' : '') + '>Parent</option><option value="kid"' + (r[0] === 'kid' ? ' selected' : '') + '>Child</option></select></div>';
       }).join('') + '<button class="btn wide" data-a="setup" style="margin-top:6px">Start with starter quests and rewards</button></div></div>';
   }
   function whoView() {
     return '<div class="welcome" style="max-width:760px"><h1>Who\'s here?</h1><p>Tap your face.</p><div class="who-grid">' + S.members.map(function (m) {
       var st = S.stats[m.id];
-      var sub = m.role === 'parent' ? (m.pin ? 'Parent, PIN on' : 'Parent') : simple(m) ? st.coins + ' stars' : 'Level ' + st.lv.lvl + ' · ' + st.lv.title;
-      return '<button class="who-tile" data-a="pick" data-v="' + esc(m.id) + '"><div class="face">' + esc(m.emoji) + '</div><b>' + esc(m.name) + '</b><span>' + esc(sub) + '</span></button>';
+      var sub = m.role === 'parent' ? (m.pin ? '🔒 Parent' : 'Parent') : simple(m) ? '⭐ ' + st.coins + ' stars' : 'Level ' + st.lv.lvl + ' · ' + st.lv.title;
+      return '<button class="who-tile" style="--c:' + col(m) + '" data-a="pick" data-v="' + esc(m.id) + '"><div class="face">' + esc(m.emoji) + '</div><b>' + esc(m.name) + '</b><span>' + esc(sub) + '</span></button>';
     }).join('') + '</div>' + (ST.demo ? '<p style="margin-top:22px"><button class="btn alt" data-a="enddemo">Leave the sample family</button></p>' : '') + (ownerMember() ? '<p style="margin-top:22px"><button class="btn alt" data-a="backowner">Back to ' + esc(ownerMember().name) + '</button></p>' : '') + '</div>';
   }
 
   /* ================= kid screens ================= */
   function hero(m) {
-    var st = S.stats[m.id], lv = st.lv, sm = simple(m);
-    var head = sm ? '<div class="grow"><h2>' + esc(m.name) + '</h2><div class="xp">You are doing great!</div></div>'
-      : '<div class="grow"><div class="lvl">Level ' + lv.lvl + '</div><h2>' + esc(lv.title) + '</h2><div class="xp num">' + (st.xp - lv.from) + ' / ' + (lv.to - lv.from) + ' XP to level ' + (lv.lvl + 1) + '</div></div>';
-    var dot = sm ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--gold)" d="M12 2.5l2.9 6.1 6.6.8-4.9 4.5 1.3 6.6L12 17.2 6.1 20.5l1.3-6.6L2.5 9.4l6.6-.8z"/></svg>' : '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="var(--gold)"/></svg>';
-    return '<section class="hero"><div class="who"><div class="face" aria-hidden="true">' + esc(m.emoji) + '</div>' + head + '</div>' + (sm ? '' : bar(lv.pct)) +
-      '<div class="stats"><div class="stat"><b class="num">' + dot + st.coins + '</b><span>' + (sm ? 'stars' : 'coins to spend') + '</span></div>' +
-      '<div class="stat"><b class="num">' + ic('flame', 'l gold') + st.streak + '</b><span>' + (sm ? (st.streak === 1 ? 'day in a row' : 'days in a row') : (st.streak === 1 ? 'day streak' : 'days streak') + (st.best > st.streak ? ' · best ' + st.best : '')) + '</span></div></div></section>';
+    var st = S.stats[m.id], lv = st.lv;
+    if (simple(m)) {
+      return '<section class="hero" style="--c:' + col(m) + '"><div class="who"><div class="ring" style="--p:1"><div class="face" aria-hidden="true">' + esc(m.emoji) + '</div></div>' +
+        '<div class="grow"><h2>' + esc(m.name) + '</h2><div class="xp">You are doing great!</div></div></div>' +
+        '<div class="stats"><div class="stat"><b class="num">⭐ ' + st.coins + '</b><span>stars</span></div>' +
+        '<div class="stat"><b class="num"><span class="flame' + (st.streak ? ' lit' : '') + '">🔥</span> ' + st.streak + '</b><span>' + (st.streak === 1 ? 'day in a row' : 'days in a row') + '</span></div></div></section>';
+    }
+    return '<section class="hero" style="--c:' + col(m) + '"><div class="who"><div class="ring" style="--p:' + lv.pct.toFixed(3) + '"><div class="face" aria-hidden="true">' + esc(m.emoji) + '</div></div>' +
+      '<div class="grow"><div class="lvl">Level ' + lv.lvl + '</div><h2>' + esc(lv.title) + '</h2><div class="xp num">' + (st.xp - lv.from) + ' / ' + (lv.to - lv.from) + ' XP to level ' + (lv.lvl + 1) + '</div></div></div>' +
+      '<div class="stats"><div class="stat"><b class="num">🪙 ' + st.coins + '</b><span>coins to spend</span></div>' +
+      '<div class="stat"><b class="num"><span class="flame' + (st.streak ? ' lit' : '') + '">🔥</span> ' + st.streak + '</b><span>' + (st.streak === 1 ? 'day streak' : 'days streak') + (st.best > st.streak ? ' · best ' + st.best : '') + '</span></div></div></section>';
   }
   // The note a kid sees when a parent said "Not yet". Kids cannot undo it, they just do the quest again.
   function notYet(x) {
@@ -267,11 +240,11 @@
   function questRow(x, m, forParent) {
     var q = x.q, st = x.st, right = '', sub = [], ny = forParent ? '' : notYet(x);
     if (q.who === 'any') sub.push('🎯 Bounty, first one to do it wins'); else sub.push(JF.repLabel(q.rep));
-    if (st === 'todo') right = forParent ? '<button class="btn sm teal go" data-a="markdone" data-q="' + esc(q.id) + '" data-m="' + esc(m.id) + '">Mark done</button>' : '<button class="btn teal go" data-a="done" data-q="' + esc(q.id) + '">Done</button>';
+    if (st === 'todo') right = forParent ? '<button class="btn sm ok go" data-a="markdone" data-q="' + esc(q.id) + '" data-m="' + esc(m.id) + '">Mark done</button>' : '<button class="btn go" data-a="done" data-q="' + esc(q.id) + '">Done!</button>';
     else if (st === 'ok') {
-      right = '<span class="tag ok num">' + ic('check', 's') + ' +' + esc(x.ev.d.c) + '</span>';
+      right = '<span class="tag ok">✓ +' + esc(x.ev.d.c) + '</span>';
       if (forParent) right += '<button class="btn sm no" data-a="reject" data-e="' + esc(x.ev.id) + '" style="margin-left:6px">Not yet</button>';
-      else if (x.ev.by === m.id && JF.canUndo(x.ev)) right += '<button class="iconbtn undo" data-a="undo" data-e="' + esc(x.ev.id) + '" aria-label="Undo">' + ic('undo') + '</button>';
+      else if (x.ev.by === m.id && JF.canUndo(x.ev)) right += '<button class="iconbtn undo" data-a="undo" data-e="' + esc(x.ev.id) + '" aria-label="Undo">↩︎</button>';
     }
     else if (st === 'taken') { right = '<span class="tag">' + av(S.byId[x.taken.d.m], 'sm') + '</span>'; sub = ['Taken by ' + name(x.taken.d.m)]; }
     return '<div class="quest ' + st + (ny ? ' again' : '') + '" id="q-' + esc(q.id) + '"><div class="em" aria-hidden="true">' + esc(q.emoji || '⭐') + '</div><div class="grow"><div class="t">' + esc(q.title) + '</div><div class="s">' + (forParent ? coin(q.c) : pay(q.c, m)) + ' &nbsp;' + (ny ? '<span class="note">' + esc(ny) + '</span>' : esc(sub.join(' · '))) + '</div></div>' + right + '</div>';
@@ -279,12 +252,12 @@
   // Little kids get big picture tiles. Tap the words to hear them, tap the sticker button when it is done.
   function questTile(x, m) {
     var q = x.q, st = x.st, ny = notYet(x), body;
-    if (st === 'todo') body = '<button class="btn teal stk" data-a="done" data-q="' + esc(q.id) + '" aria-label="Done, ' + esc(q.title) + '">Done</button>';
-    else if (st === 'ok') body = '<span class="got">' + ic('check', 'l') + stars(x.ev.d.c) + '</span>' + (x.ev.by === m.id && JF.canUndo(x.ev) ? '<button class="undo" data-a="undo" data-e="' + esc(x.ev.id) + '" aria-label="Undo">' + ic('undo', 's') + ' Undo</button>' : '');
+    if (st === 'todo') body = '<button class="btn stk" data-a="done" data-q="' + esc(q.id) + '" aria-label="Done, ' + esc(q.title) + '">⭐ Done</button>';
+    else if (st === 'ok') body = '<span class="got">✓ ' + stars(x.ev.d.c) + '</span>' + (x.ev.by === m.id && JF.canUndo(x.ev) ? '<button class="undo" data-a="undo" data-e="' + esc(x.ev.id) + '" aria-label="Undo">↩︎ Undo</button>' : '');
     else body = '<span class="tag">' + av(S.byId[x.taken.d.m], 'sm') + ' ' + esc(name(x.taken.d.m)) + '</span>';
     return '<div class="tile ' + st + (ny ? ' again' : '') + '" id="q-' + esc(q.id) + '"><div class="pic" aria-hidden="true">' + esc(q.emoji || '⭐') + '</div>' +
-      '<button class="ttl" data-a="hear" data-t="' + esc(q.title) + '" aria-label="Hear it: ' + esc(q.title) + '">' + esc(q.title) + ic('speaker', 's') + '</button>' +
-      (ny ? '<div class="small" style="font-weight:800">' + ic('undo', 's') + ' Try again</div>' : '') + body + '</div>';
+      '<button class="ttl" data-a="hear" data-t="' + esc(q.title) + '" aria-label="Hear it: ' + esc(q.title) + '">' + esc(q.title) + '</button>' +
+      (ny ? '<div class="small" style="font-weight:800;color:var(--no-ink)">Try again 🔄</div>' : '') + body + '</div>';
   }
   function questList(m, forParent) {
     var list = JF.questsFor(S, m, S.today), sm = !forParent && simple(m);
@@ -300,27 +273,34 @@
   }
 
   // The card at the very top of Today.
-  // The card at the very top of Today.
   function bibleCard(m) {
     var pl = planAll(); if (!pl) return '';
-    var pn = planNow(), young = JF.readVer(m, S.today) === 'younger', kick, big, title, ref = '', btn, tk = '', streak = '', bs = S.stats[m.id].bibleStreak;
+    var pn = planNow(), young = JF.readVer(m, S.today) === 'younger', c = col(m), kick, big, title, ref = '', btn, tk = '';
     if (pn.state === 'in') {
       var t = ticksFor(m, pn.day);
-      kick = 'Bible time · Day ' + (pn.i + 1); big = pn.d.emoji; title = pn.d.title; ref = young ? '' : pn.d.ref;
-      btn = t.read && t.pray ? (young ? 'Listen again' : 'Read it again') : 'Start';
-      streak = bs ? '<span class="streak num">' + ic('flame', 's gold') + bs + (bs === 1 ? ' day' : ' days') + ' in a row</span>' : '';
-      tk = '<div class="ticks"><span class="tick' + (t.read ? ' on' : '') + '">' + (t.read ? ic('check', 's') : '') + t.readLabel + (t.read ? '<span class="sr"> done</span>' : '') + '</span><span class="tick' + (t.pray ? ' on' : '') + '">' + (t.pray ? ic('check', 's') : '') + 'Prayed' + (t.pray ? '<span class="sr"> done</span>' : '') + '</span></div>';
+      kick = '📖 Today\'s Bible time'; big = pn.d.emoji; title = pn.d.title; ref = young ? '' : pn.d.ref;
+      btn = t.read && t.pray ? (young ? '▶ Again' : 'Read it again') : (young ? '▶ Start' : 'Start');
+      tk = '<div class="ticks"><div class="tick' + (t.read ? ' on' : '') + '"><i aria-hidden="true">' + (young ? '👂' : '📖') + '</i>' + t.readLabel + '</div><div class="tick' + (t.pray ? ' on' : '') + '"><i aria-hidden="true">🙏</i>Prayed</div></div>';
     } else if (pn.state === 'before') {
-      kick = 'Bible time'; big = '🎁'; title = 'Starts on ' + fmtDay(pl.from, { day: 'numeric', month: 'long' }); btn = 'Peek at day 1';
+      kick = '📖 Bible time'; big = '🎁'; title = 'Starts on ' + fmtDay(pl.from, { day: 'numeric', month: 'long' }); btn = 'Peek at day 1';
     } else {
       var all = pl.days.filter(function (d) { var b = JF.bibleOf(S, m.id, d.day); return b.read || b.pray; }).length;
-      kick = 'Bible time'; big = '🎉'; title = 'December plan finished'; ref = all + ' of ' + pl.days.length + ' days done'; btn = 'See all days';
+      kick = '📖 Bible time'; big = '🎉'; title = 'December plan finished'; ref = all + ' of ' + pl.days.length + ' days done'; btn = 'See all days';
     }
-    return '<section class="bt' + (young ? ' young' : '') + '"><div class="kick"><span>' + kick + '</span>' + streak + '</div><div class="main"><div class="grow"><h2>' + esc(title) + '</h2>' + (ref ? '<div class="ref">' + esc(ref) + '</div>' : '') + '</div><div class="big" aria-hidden="true">' + esc(big) + '</div></div>' + tk +
-      '<div class="acts"><button class="btn blue" data-a="bopen">' + btn + '</button></div></section>';
+    return '<section class="bt' + (young ? ' young' : '') + '" style="--c:' + c + '"><span class="kick">' + kick + '</span><div class="main"><div class="big" aria-hidden="true">' + esc(big) + '</div><div class="grow"><h2>' + esc(title) + '</h2>' + (ref ? '<div class="ref">' + esc(ref) + '</div>' : '') + '</div></div>' +
+      '<div class="acts"><button class="btn" data-a="bopen">' + btn + '</button>' + tk + '</div></section>';
   }
-
-
+  function hud(m) {
+    var st = S.stats[m.id], sm = simple(m), bn = st.bibleStreak;
+    return '<div class="hud"><div><b class="num">' + (sm ? '⭐ ' : '🪙 ') + st.coins + '</b><span>' + (sm ? 'stars' : 'coins') + '</span></div>' +
+      '<div><b class="num"><span class="flame' + (st.streak ? ' lit' : '') + '">🔥</span> ' + st.streak + '</b><span>quest streak</span></div>' +
+      '<div><b class="num">📖 ' + bn + '</b><span>Bible days in a row</span></div></div>';
+  }
+  function stickerRow(pct, n) {
+    n = n || 10; var on = Math.floor(Math.min(1, pct) * n + 1e-9), out = '';
+    for (var i = 0; i < n; i++) out += '<i class="' + (i < on ? 'on' : '') + '"></i>';
+    return '<div class="stickers" aria-hidden="true">' + out + '</div>';
+  }
   // The next reward the kid has not reached yet.
   function nextReward(st) {
     var rs = S.rewards.filter(function (r) { return r.on !== 0; });
@@ -329,21 +309,22 @@
   }
   function nextTreatCard(m) {
     var st = S.stats[m.id], r = nextReward(st);
-    if (!r) return S.rewards.length ? '<div class="treat done"><div class="top2"><span class="em" aria-hidden="true">🎉</span><span class="grow">You can get anything in the shop!</span><button class="btn sm teal" data-a="tab" data-v="shop">Shop</button></div></div>' : '';
+    if (!r) return S.rewards.length ? '<div class="card"><div class="row"><span style="font-size:40px">🎉</span><div class="grow"><h3>You can get anything in the shop!</h3></div><button class="btn sm" data-a="tab" data-v="shop">Shop</button></div></div>' : '';
     var more = r.c - st.coins;
-    return '<div class="treat"><div class="top2"><span class="em" aria-hidden="true">' + esc(r.emoji || '🎁') + '</span><span class="grow">' + esc(kidText(r.title)) + '</span><span class="more num">' + more + ' more</span></div>' + bar(st.coins / r.c, 'coral') + '</div>';
+    return '<div class="card"><div class="row" style="margin-bottom:10px"><span style="font-size:44px">' + esc(r.emoji || '🎁') + '</span><div class="grow"><div class="mute small" style="font-weight:800">Next treat</div><h3>' + esc(kidText(r.title)) + '</h3></div></div>' + stickerRow(st.coins / r.c) +
+      '<p style="margin:10px 0 0;font-weight:850;font-size:18px">' + more + ' more ' + (simple(m) ? 'star' + (more > 1 ? 's' : '') : 'coin' + (more > 1 ? 's' : '')) + '!</p></div>';
   }
   function todayView() {
     var m = me(), st = S.stats[m.id], sm = simple(m), list = JF.questsFor(S, m, S.today);
-    var nDone = list.filter(function (x) { return x.st === 'ok'; }).length;
+    var left = list.filter(function (x) { return x.st === 'todo'; }).length;
     var nudge = '';
     if (!sm) {
-      if (st.streak && !st.doneToday) nudge = '<div class="banner gold"><span class="grow">Finish one quest today to keep your ' + st.streak + '-day streak going.</span></div>';
-      else if (st.nextBonus && st.doneToday && st.nextBonus.at - st.streak <= 2) nudge = '<div class="banner gold"><span class="grow">' + (st.nextBonus.at - st.streak) + ' more day' + (st.nextBonus.at - st.streak > 1 ? 's' : '') + ' to a ' + st.nextBonus.at + '-day streak bonus of ' + st.nextBonus.c + ' coins.</span></div>';
+      if (st.streak && !st.doneToday) nudge = '<div class="banner info"><span class="grow">🔥 Finish one quest today to keep your ' + st.streak + '-day streak going.</span></div>';
+      else if (st.nextBonus && st.doneToday && st.nextBonus.at - st.streak <= 2) nudge = '<div class="banner info"><span class="grow">🔥 ' + (st.nextBonus.at - st.streak) + ' more day' + (st.nextBonus.at - st.streak > 1 ? 's' : '') + ' to a ' + st.nextBonus.at + '-day streak bonus of ' + st.nextBonus.c + ' coins.</span></div>';
     }
     var mine = myAgenda(m, 1);
-    var leftCol = bibleCard(m) + nudge + '<div class="sec" style="margin-top:6px"><h2>Quests</h2><span class="teal num">' + (list.length ? nDone + ' of ' + list.length + ' done' : '') + '</span></div>' + questList(m) + (nextTreatCard(m) ? '<div style="margin-top:14px">' + nextTreatCard(m) + '</div>' : '');
-    var right = (mine && !sm ? '<div class="sec"><h2>Today for you</h2></div>' + mine : '') + fgoalCards();
+    var leftCol = bibleCard(m) + hud(m) + nudge + '<div class="sec" style="margin-top:6px"><h2>Today\'s quests</h2><span class="mute small">' + (left ? left + ' left' : 'All done') + '</span></div>' + questList(m);
+    var right = nextTreatCard(m) + (mine && !sm ? '<div class="sec"><h2>Today for you</h2></div>' + mine : '') + fgoalCards();
     return '<div class="grid2"><div>' + leftCol + '</div><div>' + right + '</div></div>';
   }
   // Look: Auto follows the phone. Saved on this device only, never sent to the Sheet.
@@ -358,7 +339,7 @@
     var m = me(), sm = simple(m);
     var mine = myAgenda(m, 1);
     var verse = weekVerse(), pr = S.prayers.filter(function (p) { return !p.ans; });
-    var fam = '<div class="sec"><h2>Family</h2></div>' + (verse ? '<div class="verse"><span class="cap">Verse of the week</span><q>' + esc(JF.verseText(verse.t)) + '</q><div class="ref">' + esc(verse.ref || '') + '</div></div>' : '') +
+    var fam = '<div class="sec"><h2>Family</h2></div>' + (verse ? '<div class="verse"><div class="small" style="font-weight:800;opacity:.85;margin-bottom:8px">Verse of the week</div><q>' + esc(JF.verseText(verse.t)) + '</q><div class="ref">' + esc(verse.ref || '') + '</div></div>' : '') +
       '<div class="card"><div class="row" style="margin-bottom:6px"><h3 class="grow">Prayer wall</h3><button class="btn sm alt" data-a="addpray">Add a prayer</button></div>' +
       (pr.length ? pr.slice(0, 6).map(function (p) { var who = S.byId[p.by]; return '<div class="prayer">' + (who ? av(who, 'sm') : '<span class="av sm">🙏</span>') + '<div class="grow"><div class="txt">' + esc(p.text) + '</div></div></div>'; }).join('') : '<div class="empty">Nothing yet. Add something to pray about.</div>') + '</div>';
     var left = hero(m) + goalCard(m) + badgeCard(m, sm);
@@ -385,15 +366,15 @@
     var st = S.stats[m.id], g = st.goal, sm = simple(m);
     if (!g) return isParent() || sm ? '' : '<div class="card"><div class="row"><span style="font-size:34px">🐷</span><div class="grow"><h3>Saving for something?</h3><div class="mute small">Set a goal and watch your coins grow toward it.</div></div><button class="btn sm alt" data-a="goal" data-m="' + esc(m.id) + '">Set goal</button></div></div>';
     var need = Math.max(1, Math.ceil(Number(g.rp) / S.coinRp)), pct = Math.min(1, st.coins / need);
-    if (sm) return '<div class="card"><div class="row" style="margin-bottom:10px"><span style="font-size:40px">' + esc(g.emoji || '🐷') + '</span><div class="grow"><h3>' + esc(g.title) + '</h3></div></div>' + bar(pct) + '<p style="margin:10px 0 0;font-weight:800;font-size:18px">' + (pct >= 1 ? 'You did it!' : (need - st.coins) + ' more stars!') + '</p></div>';
-    return '<div class="card"><div class="row" style="margin-bottom:10px"><span style="font-size:34px">' + esc(g.emoji || '🐷') + '</span><div class="grow"><h3>' + esc(g.title) + '</h3><div class="mute small num">' + Math.min(st.coins, need) + ' of ' + need + ' coins</div></div><button class="iconbtn" data-a="goal" data-m="' + esc(m.id) + '" aria-label="Edit goal">✏️</button></div>' + bar(pct) + '' +
-      (pct >= 1 ? '<p class="small" style="margin:10px 0 0;font-weight:800">You reached it! Ask a parent to cash out.</p>' : '<p class="small mute" style="margin:8px 0 0;font-weight:650">' + (need - st.coins) + ' more coins to go</p>') + '</div>';
+    if (sm) return '<div class="card"><div class="row" style="margin-bottom:10px"><span style="font-size:40px">' + esc(g.emoji || '🐷') + '</span><div class="grow"><h3>' + esc(g.title) + '</h3></div></div>' + stickerRow(pct) + '<p style="margin:10px 0 0;font-weight:850;font-size:18px">' + (pct >= 1 ? '🎉 You did it!' : (need - st.coins) + ' more stars!') + '</p></div>';
+    return '<div class="card"><div class="row" style="margin-bottom:10px"><span style="font-size:34px">' + esc(g.emoji || '🐷') + '</span><div class="grow"><h3>' + esc(g.title) + '</h3><div class="mute small num">' + Math.min(st.coins, need) + ' of ' + need + ' coins</div></div><button class="iconbtn" data-a="goal" data-m="' + esc(m.id) + '" aria-label="Edit goal">✏️</button></div><div class="bar green"><i style="width:' + (pct * 100).toFixed(1) + '%"></i></div>' +
+      (pct >= 1 ? '<p class="small" style="margin:10px 0 0;font-weight:750">🎉 You reached it! Ask a parent to cash out.</p>' : '<p class="small mute" style="margin:8px 0 0;font-weight:650">' + (need - st.coins) + ' more coins to go</p>') + '</div>';
   }
   function fgoalCards() {
     return S.fgoals.map(function (g) {
       var p = JF.fgoalProgress(S, g);
-      return '<div class="card"><div class="row" style="margin-bottom:10px"><span style="font-size:34px">' + esc(g.emoji || '🎉') + '</span><div class="grow"><div class="mute small" style="font-weight:800">Family team goal</div><h3>' + esc(g.title) + '</h3></div>' + (isParent() ? '<b class="num">' + p.n + '/' + esc(g.target) + '</b>' : '') + '</div>' + bar(p.pct, 'teal') +
-        (p.pct >= 1 ? '<p class="small" style="margin:10px 0 0;font-weight:800">You did it together! Time to plan it.</p>' : '<p class="small mute" style="margin:8px 0 0;font-weight:650">Every star or coin any of you earns counts.</p>') + '</div>';
+      return '<div class="card"><div class="row" style="margin-bottom:10px"><span style="font-size:34px">' + esc(g.emoji || '🎉') + '</span><div class="grow"><div class="mute small" style="font-weight:800">Family team goal</div><h3>' + esc(g.title) + '</h3></div>' + (isParent() ? '<b class="num">' + p.n + '/' + esc(g.target) + '</b>' : '') + '</div><div class="bar"><i style="width:' + (p.pct * 100).toFixed(1) + '%"></i></div>' +
+        (p.pct >= 1 ? '<p class="small" style="margin:10px 0 0;font-weight:750">🎉 You did it together! Time to plan it.</p>' : '<p class="small mute" style="margin:8px 0 0;font-weight:650">Every star or coin any of you earns counts.</p>') + '</div>';
     }).join('');
   }
   function badgeCard(m, onlyEarned) {
@@ -421,35 +402,32 @@
   }
 
   /* ================= parent home ================= */
-
+  function tickChip(on, ic, label) { return '<span class="tk' + (on ? ' on' : '') + '">' + ic + ' ' + label + (on ? ' ✓' : '') + '</span>'; }
   // Today's family question and each child's Bible ticks. This is all Mum needs.
-  // Today's family question. This is all Mum needs for the evening.
   function famCard() {
     var pl = planAll(), pn = pl ? planNow() : null;
-    if (!pl) return '<div class="card"><h3>Bible time</h3><p class="mute" style="font-weight:600;margin:6px 0 0">The Bible plan did not load on this device. Close JFam and open it again while online.</p></div>';
-    var head = pn.state === 'in' ? 'Family talk tonight' : pn.state === 'before' ? 'Starts ' + fmtDay(pl.from, { day: 'numeric', month: 'long' }) : 'December plan finished';
-    return '<div class="talk"><div class="cap">' + head + '</div><p>' + esc(pn.d.family) + '</p><button class="btn sm" data-a="bfam">Read today\'s together</button></div>';
-  }
-  function rchip(on, role, label, no) { return '<span class="rc' + (on ? ' ' + role : '') + '">' + (on ? ic('check', 's') + label : no) + '</span>'; }
-  // One row per child: tap the name for their sheet, the chips show today's Bible time.
-  function kidsCard() {
-    if (!S.kids.length) return '<div class="card"><div class="empty">Add a child in Family to start quests and Bible time.</div></div>';
-    var pl = planAll(), pn = pl ? planNow() : null;
-    return '<div class="card kidlist">' + S.kids.map(function (k) {
-      var list = JF.questsFor(S, k, S.today), dn = list.filter(function (x) { return x.st === 'ok'; }).length;
-      var t = pn ? ticksFor(k, pn.day) : null;
-      var chips = t ? rchip(t.read, 'blue', t.readLabel, t.readLabel === 'Listened' ? 'Not listened' : 'Not read') + rchip(t.pray, 'gold', 'Prayed', 'Not prayed') : '';
-      return '<div class="kidrow"><button class="open" data-a="kid" data-v="' + esc(k.id) + '">' + av(k) + '<span class="grow"><b>' + esc(k.name) + '</b><span class="meta num">Quests ' + dn + ' of ' + list.length + '</span></span></button>' + (chips ? '<div class="chips2">' + chips + '</div>' : '') +
-        (t && t.note ? '<div class="ans"><span class="mute small" style="font-weight:800">' + esc(k.name) + '\'s answer</span><br>' + esc(t.note) + '</div>' : '') + '</div>';
-    }).join('') + '</div>';
+    var rows = S.kids.map(function (k) {
+      var day = pn ? pn.day : S.today, t = ticksFor(k, day), st = S.stats[k.id];
+      return '<div class="glance">' + av(k) + '<b class="grow" style="min-width:90px">' + esc(k.name) + '</b>' + tickChip(t.read, JF.readVer(k, S.today) === 'younger' ? '👂' : '📖', t.readLabel) + tickChip(t.pray, '🙏', 'Prayed') + '<span class="mute small num" style="font-weight:800">📖 ' + st.bibleStreak + ' in a row</span>' +
+        (t.note ? '<div style="flex-basis:100%;padding-left:50px;font-weight:600;font-size:15px"><span class="mute small" style="font-weight:800">' + esc(k.name) + '\'s answer</span><br>' + esc(t.note) + '</div>' : '') + '</div>';
+    }).join('') || '<div class="empty">Add a child in Family to follow their Bible time.</div>';
+    if (!pl) return '<div class="card"><h3>Bible time</h3><p class="mute" style="font-weight:600;margin:6px 0 0">The Bible plan did not load on this device. Close JFam and open it again while online.</p>' + rows + '</div>';
+    var head = pn.state === 'in' ? 'Today\'s family question' : pn.state === 'before' ? 'Starts ' + fmtDay(pl.from, { day: 'numeric', month: 'long' }) : 'December plan finished';
+    return '<div class="card" style="border:3px solid color-mix(in srgb,var(--pri) 40%,transparent)"><div class="row" style="margin-bottom:6px"><span style="font-size:34px" aria-hidden="true">' + esc(pn.d.emoji) + '</span><div class="grow"><div class="mute small" style="font-weight:800">' + head + '</div><h3>' + esc(pn.d.title) + '</h3></div></div>' +
+      '<p style="font-size:19px;font-weight:700;line-height:1.4;margin:6px 0 12px">' + esc(pn.d.family) + '</p>' + rows +
+      '<button class="btn wide" data-a="bfam" style="margin-top:12px">Read today\'s together</button></div>';
   }
   function parentHome() {
     var needs = '';
     if (S.toGive.length) {
       needs = '<div class="sec"><h2>Needs you</h2></div><div class="card needs-card">' + S.toGive.map(function (e) {
-        return '<div class="need">' + av(S.byId[e.d.m]) + '<div class="grow"><div class="t">' + esc(e.d.emoji || '🎁') + ' ' + esc(e.d.title) + '</div><div class="s">' + esc(name(e.d.m)) + ' got this ' + esc(when(e.ts)) + '</div></div><div class="acts"><button class="btn sm no" data-a="refund" data-e="' + esc(e.id) + '">Refund</button><button class="btn sm teal" data-a="give" data-e="' + esc(e.id) + '">Handed over</button></div></div>';
+        return '<div class="need">' + av(S.byId[e.d.m]) + '<div class="grow"><div class="t">' + esc(e.d.emoji || '🎁') + ' ' + esc(e.d.title) + '</div><div class="s">' + esc(name(e.d.m)) + ' got this ' + esc(when(e.ts)) + '</div></div><div class="acts"><button class="btn sm no" data-a="refund" data-e="' + esc(e.id) + '">Refund</button><button class="btn sm" data-a="give" data-e="' + esc(e.id) + '">Handed over</button></div></div>';
       }).join('') + '</div>';
     }
+    var kids = S.kids.map(function (k) {
+      var st = S.stats[k.id], list = JF.questsFor(S, k, S.today), dn = list.filter(function (x) { return x.st === 'ok'; }).length;
+      return '<button class="card kidcard" data-a="kid" data-v="' + esc(k.id) + '">' + av(k, 'lg') + '<div class="grow"><h3>' + esc(k.name) + '</h3><div class="meta">Level ' + st.lv.lvl + ' ' + esc(st.lv.title) + ' · 🔥 ' + st.streak + ' · 📖 ' + st.bibleStreak + '</div><div class="meta num">🪙 ' + st.coins + ' · ' + esc(JF.rp(st.rp)) + '</div></div><div style="text-align:right"><b class="num" style="font-size:22px">' + dn + '/' + list.length + '</b><div class="meta">quests done</div></div></button>';
+    }).join('');
     // Quests count at once. Here a parent can say "Not yet" afterwards.
     var done = S.dones.filter(function (e) { return e.d.day === S.today && e.st === 'ok' && S.byId[e.d.m] && S.byId[e.d.m].role === 'kid'; }).sort(function (a, b) { return b.ts - a.ts; });
     var back = S.dones.filter(function (e) { return e.d.day === S.today && e.st === 'no' && !e.undone && S.byId[e.d.m]; });
@@ -463,7 +441,7 @@
       back.map(function (e) { return '<div class="doneitem" style="opacity:1">' + av(S.byId[e.d.m], 'sm') + '<div class="grow"><div class="t">' + esc(e.d.emoji || '') + ' ' + esc(e.d.title) + '</div><div class="s">' + esc(name(e.d.m)) + ' · sent back' + (e.why && e.why !== 'Undone' ? ', ' + esc(e.why) : '') + '</div></div><span class="tag no2">Not yet</span></div>'; }).join('') : '<div class="empty">Nothing done yet today.</div>') + '</div>';
     var thanks = '';
     var tl = S.dones.filter(function (e) { return e.st === 'ok' && e.d.thanks && e.d.thanks.length && (e.d.day === S.today || e.d.day === JF.addDays(S.today, -1)); }).sort(function (a, b) { return b.ts - a.ts; });
-    if (tl.length) thanks = '<div class="sec"><h2>Thank-yous</h2></div><div class="card">' + tl.map(function (e) {
+    if (tl.length) thanks = '<div class="sec"><h2>Thank You, Jesus, for…</h2></div><div class="card">' + tl.map(function (e) {
       return '<div class="doneitem">' + av(S.byId[e.d.m], 'sm') + '<div class="grow"><div class="t">' + esc(thanksText(e.d)) + '</div><div class="s">' + esc(name(e.d.m)) + ' · ' + esc(dayLabel(e.d.day)) + '</div></div></div>';
     }).join('') + '</div>';
     var today = JF.agenda(S, S.today, 1)[0].items.map(agItem).join('');
@@ -474,7 +452,7 @@
     var shopN = S.items.filter(function (i) { return i.list === 'shop' && !i.done; }).length;
     var todoN = S.items.filter(function (i) { return i.list === 'todo' && !i.done; }).length;
     var lists = '<div class="card"><button class="setrow" data-a="golist" data-v="shop"><span class="ic">🛒</span><span class="grow">Shopping list</span><b class="num">' + shopN + '</b><span class="go">›</span></button><button class="setrow" data-a="golist" data-v="todo"><span class="ic">✅</span><span class="grow">Family to-dos</span><b class="num">' + todoN + '</b><span class="go">›</span></button><button class="setrow" data-a="quests"><span class="ic">🗺️</span><span class="grow">Quests and coin values</span><span class="go">›</span></button></div>';
-    var left = bd + famCard() + needs + '<div class="sec"><h2>The kids</h2></div>' + kidsCard() + doneCard;
+    var left = bd + famCard() + needs + '<div class="sec"><h2>The kids</h2></div>' + (kids || '<div class="card"><div class="empty">Add a child in Family to start quests.</div></div>') + doneCard;
     var right = thanks + '<div class="sec"><h2>Today</h2><button class="link" data-a="addev">Add</button></div>' + (today || '<div class="card"><div class="empty">Nothing on the agenda today.</div></div>') + fgoalCards() + lists;
     return '<div class="grid2"><div>' + left + '</div><div>' + right + '</div></div>';
   }
@@ -489,16 +467,16 @@
     var pl = planAll();
     if (!pl) return '<div class="card"><div class="empty"><span class="big">📖</span>The Bible plan did not load on this device. Close JFam and open it again while online.</div></div>';
     var pn = planNow(), verse = pn.d.verse;
-    var top = '<div class="verse b"><span class="cap">' + (pn.state === 'in' ? 'Today\'s verse' : pn.state === 'before' ? 'The plan starts ' + esc(fmtDay(pl.from, { day: 'numeric', month: 'long' })) : 'Last day of the plan') + ' · ' + esc(pn.d.title) + '</span><q>' + esc(JF.verseText(verse.t)) + '</q><div class="ref">' + esc(verse.ref) + '</div></div>' +
+    var top = '<div class="verse b"><div class="small" style="font-weight:800;opacity:.85;margin-bottom:8px">' + (pn.state === 'in' ? 'Today\'s verse' : pn.state === 'before' ? 'The plan starts ' + esc(fmtDay(pl.from, { day: 'numeric', month: 'long' })) : 'Last day of the plan') + ' · ' + esc(pn.d.title) + '</div><q>' + esc(JF.verseText(verse.t)) + '</q><div class="ref">' + esc(verse.ref) + '</div></div>' +
       '<div class="fam"><b>Family talk tonight</b><p>' + esc(pn.d.family) + '</p></div>' +
-      '<button class="btn blue wide" data-a="bfam" style="margin-bottom:6px">Read today\'s together</button>';
+      '<button class="btn wide" data-a="bfam" style="margin-bottom:6px">Read today\'s together</button>';
     var cards = S.kids.map(function (k) {
       var st = S.stats[k.id], ver = JF.readVer(k, S.today), cells = pl.days.map(function (d, i) {
         var b = JF.bibleOf(S, k.id, d.day), n = (b.read ? 1 : 0) + (b.pray ? 1 : 0), fut = d.day > S.today;
         return '<button class="bcell ' + (n === 2 ? 'full' : n ? 'part' : '') + (d.day === S.today ? ' today' : '') + (fut ? ' fut' : '') + '" data-a="bcell" data-m="' + esc(k.id) + '" data-d="' + esc(d.day) + '" aria-label="' + esc(k.name + ', ' + fmtDay(d.day, { day: 'numeric', month: 'long' }) + ': ' + (b.read ? (ver === 'younger' ? 'listened, ' : 'read, ') : '') + (b.pray ? 'prayed, ' : '') + (b.note ? 'has an answer' : n ? '' : 'nothing yet')) + '"><span class="num">' + (i + 1) + '</span><span class="ic" aria-hidden="true">' + (b.read ? (ver === 'younger' ? '👂' : '📖') : '') + (b.pray ? '🙏' : '') + (b.note ? '✍️' : '') + '</span></button>';
       }).join('');
       return '<div class="card"><div class="row" style="margin-bottom:10px">' + av(k, 'lg') + '<div class="grow"><h3>' + esc(k.name) + '</h3><div class="mute small" style="font-weight:700">' + (ver === 'younger' ? 'Little kid version, listens' : 'Big kid version, reads') + '</div></div></div>' +
-        '<div class="row" style="flex-wrap:wrap;margin-bottom:12px"><span class="tk on">' + ic('flame', 's gold') + st.bibleStreak + ' in a row</span><span class="tk">Best ' + st.bibleBest + '</span><span class="tk">' + st.bibleDays + ' of ' + pl.days.length + ' days</span></div><div class="bgrid">' + cells + '</div>' +
+        '<div class="row" style="flex-wrap:wrap;margin-bottom:12px"><span class="tk on">🔥 ' + st.bibleStreak + ' in a row</span><span class="tk">⭐ best ' + st.bibleBest + '</span><span class="tk">' + st.bibleDays + ' of ' + pl.days.length + ' days</span></div><div class="bgrid">' + cells + '</div>' +
         '<p class="mute small" style="margin:10px 0 0;font-weight:650">' + (ver === 'younger' ? '👂 listened' : '📖 read') + ' · 🙏 prayed · ✍️ wrote an answer. Tap a day to see it.</p></div>';
     }).join('') || '<div class="card"><div class="empty">Add a child in Family to follow their Bible time.</div></div>';
     return '<div class="grid2"><div>' + top + '</div><div>' + cards + '</div></div>';
@@ -559,7 +537,7 @@
       kids.forEach(function (k) { var b = JF.bibleOf(S, k.id, d.day), c = (b.read ? 1 : 0) + (b.pray ? 1 : 0); if (c === 2) full++; if (c) n++; });
       var all = kids.length && full === kids.length, some = n > 0;
       var fut = d.day > S.today && !V.bible.fam, lab = fmtDay(d.day, { weekday: 'long', day: 'numeric', month: 'long' }) + (all ? ', done' : some ? ', started' : fut ? ', not open yet' : '');
-      return '<button class="stamp' + (all ? ' done' : some ? ' half' : '') + (d.day === S.today ? ' today' : '') + (d.day === sel ? ' on' : '') + (fut ? ' lock' : '') + '"' + (fut ? ' disabled' : ' data-a="bday" data-d="' + esc(d.day) + '"') + ' aria-label="' + esc(lab) + '"' + (d.day === sel ? ' aria-current="true"' : '') + '><small>' + (i + 1) + '</small></button>';
+      return '<button class="stamp' + (all ? ' done' : some ? ' half' : '') + (d.day === S.today ? ' today' : '') + (d.day === sel ? ' on' : '') + (fut ? ' lock' : '') + '" style="--c:' + col(kids[0]) + '"' + (fut ? ' disabled' : ' data-a="bday" data-d="' + esc(d.day) + '"') + ' aria-label="' + esc(lab) + '"' + (d.day === sel ? ' aria-current="true"' : '') + '><small>' + (i + 1) + '</small><span class="e" aria-hidden="true">' + (fut ? '🔒' : esc(d.emoji)) + '</span></button>';
     }).join('') + '</div>';
   }
   function passageHtml(d) {
@@ -574,7 +552,7 @@
       '<button class="btn alt' + (young ? '' : ' sm') + ' wide" data-a="addpray" style="margin-top:4px' + (young ? ';min-height:56px;font-size:18px' : '') + '">＋ Add something to pray about</button>';
   }
   function enders(kids, day, young) {
-    var fam = V.bible.fam, rd = 0, pr = 0, ids = { read: [], pray: [] };
+    var fam = V.bible.fam, rd = 0, pr = 0, ids = { read: [], pray: [] }, recent = false;
     kids.forEach(function (k) {
       var b = JF.bibleOf(S, k.id, day);
       if (b.read) { rd++; ids.read.push(b.read); }
@@ -582,44 +560,43 @@
     });
     var allR = kids.length && rd === kids.length, allP = kids.length && pr === kids.length;
     var future = day > S.today, closed = !JF.planOpen(planAll(), S.today), locked = future || closed;
-    function btn(what, icn, label, on, evs) {
-      var cls = 'ender' + (what === 'pray' ? ' gold' : '') + (young ? ' big' : '');
-      if (locked && !on) return '<div class="endcol"><button class="' + cls + '" disabled>' + ic(icn) + '<span>' + (future ? 'Opens on ' + esc(fmtDay(day, { weekday: 'short', day: 'numeric', month: 'short' })) : 'Plan finished') + '</span></button></div>';
+    function btn(what, ic, label, doneLabel, on, evs) {
+      if (locked && !on) return '<div style="display:flex;flex-direction:column;gap:6px"><button class="ender' + (young ? ' big' : '') + '" disabled><span class="em" aria-hidden="true">' + ic + '</span>' + (future ? 'Opens on ' + esc(fmtDay(day, { weekday: 'short', day: 'numeric', month: 'short' })) : 'Plan finished') + '</button></div>';
       var canUndo = on && evs.length && evs.every(function (e) { return JF.canUndo(e); });
-      return '<div class="endcol"><button class="' + cls + (on ? ' on' : '') + '" data-a="btap" data-w="' + what + '" data-d="' + esc(day) + '"' + (on ? ' disabled' : '') + '>' + ic(icn) + '<span>' + (on ? ic('check', 's') + ' ' : '') + label + '</span>' + (on ? '<small>' + (what === 'read' ? '+' + JF.BIBLE_COINS.read : '+' + JF.BIBLE_COINS.pray) + (simple(me()) ? ' stars' : ' coins') + '</small>' : '') + '</button>' +
-        (canUndo ? '<button class="btn sm alt" data-a="bundo" data-e="' + evs.map(function (e) { return e.id; }).join(',') + '">' + ic('undo', 's') + ' Undo</button>' : '') + '</div>';
+      return '<div style="display:flex;flex-direction:column;gap:6px"><button class="ender' + (young ? ' big' : '') + (on ? ' on' : '') + '" data-a="btap" data-w="' + what + '" data-d="' + esc(day) + '"' + (on ? ' disabled' : '') + '><span class="em" aria-hidden="true">' + ic + '</span>' + (on ? '✓ ' + doneLabel : label) + (on ? '<small>' + (what === 'read' ? '+' + JF.BIBLE_COINS.read : '+' + JF.BIBLE_COINS.pray) + (simple(me()) ? ' stars' : ' coins') + '</small>' : '') + '</button>' +
+        (canUndo ? '<button class="btn sm alt" data-a="bundo" data-e="' + evs.map(function (e) { return e.id; }).join(',') + '">↩︎ Undo</button>' : '') + '</div>';
     }
-    var readLabel = fam ? 'We read it' : young ? 'I listened' : 'I read it';
-    return '<div class="enders">' + btn('read', 'book', readLabel, allR, ids.read) + btn('pray', 'hands', fam ? 'We prayed' : 'I prayed', allP, ids.pray) + '</div>' +
-      (fam ? '<p class="small mute" style="text-align:center;font-weight:700;margin:0 0 10px">This marks it for ' + S.kids.map(function (k) { return esc(k.name); }).join(' and ') + '.</p>' : '');
+    var readLabel = fam ? 'We read it' : young ? 'I listened' : 'I read it', readDone = fam ? 'We read it' : young ? 'I listened' : 'I read it';
+    return '<div class="enders">' + btn('read', young ? '📖' : '📖', readLabel, readDone, allR, ids.read) + btn('pray', '🙏', fam ? 'We prayed' : 'I prayed', fam ? 'We prayed' : 'I prayed', allP, ids.pray) + '</div>' +
+      (fam ? '<p class="small mute" style="text-align:center;font-weight:650;margin:0 0 10px">This marks it for ' + S.kids.map(function (k) { return esc(k.name); }).join(' and ') + '.</p>' : '');
   }
   function famTalk(d) { return '<div class="fam"><b>Family talk tonight</b><p>' + esc(d.family) + '</p></div>'; }
   function bibleOlder(d, m, day) {
     var b = m ? JF.bibleOf(S, m.id, day) : {}, note = b.note ? b.note.d.note || '' : '';
-    var answer = V.bible.fam ? '' : '<div class="sticker think"><span class="lab">My answer</span><textarea id="ans" placeholder="Write what you think. Mum and Dad can read it." aria-label="My answer" maxlength="600">' + esc(note) + '</textarea><button class="btn sm alt" data-a="bnote" style="margin-top:8px">Save my answer</button>' + (note ? '<span class="small mute" style="font-weight:700;margin-left:10px">Saved</span>' : '') + '</div>';
-    return '<div class="verse b"><span class="cap">Key verse</span><q>' + esc(JF.verseText(d.verse.t)) + '</q><div class="ref">' + esc(d.verse.ref) + '</div></div>' +
+    var answer = V.bible.fam ? '' : '<div class="sticker think"><span class="lab">✍️ My answer</span><textarea id="ans" placeholder="Write what you think. Mum and Dad can read it." aria-label="My answer" maxlength="600">' + esc(note) + '</textarea><button class="btn sm alt" data-a="bnote" style="margin-top:8px">Save my answer</button>' + (note ? '<span class="small mute" style="font-weight:700;margin-left:10px">Saved</span>' : '') + '</div>';
+    return '<div class="verse b"><div class="small" style="font-weight:800;opacity:.85;margin-bottom:8px">Key verse</div><q>' + esc(JF.verseText(d.verse.t)) + '</q><div class="ref">' + esc(d.verse.ref) + '</div></div>' +
       passageHtml(d) +
-      '<div class="sticker story"><span class="lab">What\'s happening</span><p>' + esc(d.older.story) + '</p></div>' +
-      '<div class="sticker think"><span class="lab">Think about it</span><p>' + esc(d.older.think) + '</p></div>' +
-      '<div class="sticker doit"><span class="lab">Do it today</span><p>' + esc(d.older.doIt) + '</p></div>' +
-      '<div class="sticker pray"><span class="lab">Pray</span><p>' + esc(d.older.pray) + '</p>' + prayerBits(false) + '</div>' + answer + famTalk(d);
+      '<div class="sticker story"><span class="lab">🔎 What\'s happening</span><p>' + esc(d.older.story) + '</p></div>' +
+      '<div class="sticker think"><span class="lab">💭 Think about it</span><p>' + esc(d.older.think) + '</p></div>' +
+      '<div class="sticker doit"><span class="lab">🌱 Do it today</span><p>' + esc(d.older.doIt) + '</p></div>' +
+      '<div class="sticker pray"><span class="lab">🙏 Pray</span><p>' + esc(d.older.pray) + '</p>' + prayerBits(false) + '</div>' + answer + famTalk(d);
   }
-  function bibleYounger(d, head) {
+  function bibleYounger(d) {
     var y = d.younger, can = canSpeak();
     var parts = [{ key: 'story', text: y.story }, { key: 'say', text: 'Say it with me. ' + y.say }, { key: 'ask', text: y.ask }, { key: 'pray', text: 'Let us pray. ' + y.pray }];
     V.parts = parts;
     var btn = !can ? '<div class="frie">Read aloud does not work on this device. A grown up can read it to you.</div>' :
-      SP.on ? '<button class="btn listen stop" data-a="lstop">' + ic('stop') + 'Stop</button>' : '<button class="btn listen blue" data-a="listen">' + ic('speaker') + 'Listen</button>';
-    return '<div class="bigcard">' + head + '<div class="pics" aria-hidden="true">' + esc(y.pic) + '</div>' + btn + '</div>' +
-      '<div class="verse b" data-part="say"><span class="cap">Say it with me</span><q>' + esc(y.say) + '</q><div class="ref">' + esc(d.verse.ref) + '</div>' + (can ? '<button class="hear" data-a="hear" data-t="' + esc(y.say) + '">' + ic('speaker', 's') + 'Listen</button>' : '') + '</div>' +
-      '<div class="sticker story young" data-part="story"><span class="lab">The story</span><p>' + esc(y.story) + '</p></div>' +
-      '<div class="sticker ask young" data-part="ask"><span class="lab">Let\'s talk</span><p>' + esc(y.ask) + '</p></div>' +
-      '<div class="sticker tiny"><span class="lab">Tiny action</span><p>' + esc(y.doIt) + '</p></div>' +
-      '<div class="sticker pray young" data-part="pray"><span class="lab">Pray</span><p>' + esc(y.pray) + '</p>' + prayerBits(true) + '</div>' + famTalk(d);
+      SP.on ? '<button class="btn listen stop" data-a="lstop">⏹ Stop</button>' : '<button class="btn listen" data-a="listen">🔊 Listen</button>';
+    return '<div class="pics" aria-hidden="true">' + esc(y.pic) + '</div>' + btn +
+      '<div class="sticker story young" data-part="story"><span class="lab">📖 The story</span><p>' + esc(y.story) + '</p></div>' +
+      '<div class="verse b" data-part="say"><div class="small" style="font-weight:800;opacity:.85;margin-bottom:8px">Say it with me</div><q>' + esc(y.say) + '</q><div class="ref">' + esc(d.verse.ref) + '</div>' + (can ? '<button class="hear" data-a="hear" data-t="' + esc(y.say) + '">🔊 Listen</button>' : '') + '</div>' +
+      '<div class="sticker ask young" data-part="ask"><span class="lab">💬 Let\'s talk</span><p>' + esc(y.ask) + '</p></div>' +
+      '<div class="sticker tiny"><span class="lab">🌱 Tiny action</span><p>' + esc(y.doIt) + '</p></div>' +
+      '<div class="sticker pray young" data-part="pray"><span class="lab">🙏 Pray</span><p>' + esc(y.pray) + '</p>' + prayerBits(true) + '</div>' + famTalk(d);
   }
   function bibleScreen() {
     var pl = planAll(), m = me(), fam = V.bible.fam;
-    var head = function (t) { return '<div class="bhead"><button class="back" data-a="bback" aria-label="Back">' + ic('left') + 'Back</button><h1>' + esc(t) + '</h1></div>'; };
+    var head = function (t) { return '<div class="bhead"><button class="back" data-a="bback" aria-label="Back">‹ Back</button><h1>' + esc(t) + '</h1></div>'; };
     if (!pl) return '<div style="max-width:760px;margin:0 auto">' + head('Bible time') + '<div class="card"><div class="empty"><span class="big">📖</span>The Bible plan did not load on this device. Close JFam and open it again while online.</div></div></div>';
     var kids = fam ? S.kids : [m], young = !fam && JF.readVer(m, S.today) === 'younger';
     var pn = planNow(), day = V.bible.day, listMode = false;
@@ -639,10 +616,8 @@
     else if (day < S.today && pn.state !== 'after') line = 'Catching up on ' + fmtDay(day, { weekday: 'long', day: 'numeric', month: 'long' }) + '. It still counts!';
     else if (pn.state === 'after') line = 'The December plan has finished. You are looking at day ' + (pd.i + 1) + '.';
     else if (day > S.today) line = 'This day is coming up. Have a look ahead.';
-    var kickTxt = (fam ? 'Together' : 'Day ' + (pd.i + 1) + ' of ' + pl.days.length) + ' · ' + esc(fmtDay(day, { weekday: 'short', day: 'numeric', month: 'short' }));
-    var titleCard = '<div class="bt title"><div class="kick"><span>' + kickTxt + '</span></div><div class="main"><div class="grow"><h2>' + esc(d.title) + '</h2><div class="ref">' + esc(d.ref) + '</div></div><div class="big" aria-hidden="true">' + esc(d.emoji) + '</div></div></div>';
-    var youngHead = '<div class="kick">' + kickTxt + '</div><h2>' + esc(d.title) + '</h2>';
-    return '<div style="max-width:760px;margin:0 auto">' + head('Bible time') + strip + (line ? '<div class="frie">' + esc(line) + '</div>' : '') + (young ? bibleYounger(d, youngHead) : titleCard + bibleOlder(d, fam ? null : m, day)) + enders(kids, day, young) + '</div>';
+    var titleCard = '<div class="bt' + (young ? ' young' : '') + '" style="--c:' + col(kids[0] || m) + ';margin-bottom:14px"><span class="kick">' + (fam ? '👨‍👩‍👧‍👦 Together' : '📖 Day ' + (pd.i + 1) + ' of ' + pl.days.length) + ' · ' + esc(fmtDay(day, { weekday: 'short', day: 'numeric', month: 'short' })) + '</span><div class="main" style="margin-bottom:0"><div class="big" aria-hidden="true">' + esc(d.emoji) + '</div><div class="grow"><h2>' + esc(d.title) + '</h2>' + (young ? '' : '<div class="ref">' + esc(d.ref) + '</div>') + '</div></div></div>';
+    return '<div style="max-width:760px;margin:0 auto">' + head('Bible time') + strip + (line ? '<div class="frie">' + esc(line) + '</div>' : '') + titleCard + (young ? bibleYounger(d) : bibleOlder(d, fam ? null : m, day)) + enders(kids, day, young) + '</div>';
   }
   function bibleTap(what, day) {
     if (day > S.today) { U.toast('That day has not come yet. It opens on ' + fmtDay(day, { weekday: 'long', day: 'numeric', month: 'short' }) + '.', true); return; }
@@ -656,7 +631,7 @@
     U.chime(); U.confetti(60);
     U.toast(fam ? 'Marked for ' + S.kids.map(function (k) { return k.name; }).join(' and ') + '. +' + c + ' ' + 'in all' : '+' + c + (simple(me()) ? ' stars!' : ' coins!'));
     afterUndo();
-    setTimeout(function () { var b = U.$('.ender.on .ico'); if (b) b.classList.add('pop2'); }, 30);
+    setTimeout(function () { var b = U.$('.ender.on .em'); if (b) b.classList.add('pop2'); }, 30);
     var fresh = JF.build(ST.log), ids = fam ? S.kids : [me()];
     var both = ids.length && ids.every(function (k) { var b = JF.bibleOf(fresh, k.id, day); return b.read && b.pray; });
     if (both) setTimeout(function () { if (!U.$('.cele')) U.celebrate('🌟', 'Bible time done!', fam ? 'You read and prayed together today.' : 'You read and prayed today. Well done!'); }, 700);
@@ -743,7 +718,7 @@
     var ev = it.ev, who = String(ev.who || '').split(',').filter(Boolean).map(function (id) { return S.byId[id]; }).filter(Boolean);
     return '<' + (ro ? 'div class="ag"' : 'button class="ag" data-a="editev" data-v="' + esc(ev.id) + '" data-d="' + esc(it.day) + '"') + '><div class="tm">' + (ev.time ? esc(ev.time) + (ev.end ? '<small>' + esc(ev.end) + '</small>' : '') : '<small>All day</small>') + '</div><div class="em" aria-hidden="true">' + esc(ev.emoji || '📅') + '</div><div class="grow"><div class="t">' + esc(ev.title) + '</div>' +
       (ev.place || ev.note ? '<div class="mute small" style="font-weight:600">' + esc([ev.place, ev.note].filter(Boolean).join(' · ')) + '</div>' : '') +
-      (who.length ? '<div class="who">' + esc(who.length === S.members.length ? 'Everyone' : who.map(function (m) { return m.name; }).join(', ')) + '</div>' : '') + '</div></' + (ro ? 'div' : 'button') + '>';
+      (who.length ? '<div class="dots">' + who.map(function (m) { return '<i style="--c:' + col(m) + '" title="' + esc(m.name) + '"></i>'; }).join('') + '<span class="mute small" style="font-weight:700;margin-left:2px">' + esc(who.length === S.members.length ? 'Everyone' : who.map(function (m) { return m.name; }).join(', ')) + '</span></div>' : '') + '</div></' + (ro ? 'div' : 'button') + '>';
   }
   function agendaView() {
     var filt = '<div class="chips" style="margin-bottom:6px">' + [['', '👨‍👩‍👧‍👦 Everyone']].concat(S.members.map(function (m) { return [m.id, esc(m.emoji) + ' ' + esc(m.name)]; })).map(function (o) {
@@ -803,8 +778,8 @@
     if (V.list === 'todo') open.sort(function (a, b) { return String(a.due || '9999').localeCompare(String(b.due || '9999')); });
     function row(i) {
       var who = i.who ? S.byId[i.who] : null, late = i.due && i.due < S.today && !i.done;
-      return '<div class="li' + (i.done ? ' done' : '') + '"><button class="chk' + (i.done ? ' on' : '') + '" data-a="tick" data-v="' + esc(i.id) + '" aria-label="' + (i.done ? 'Mark not done' : 'Mark done') + ': ' + esc(i.text) + '">' + (i.done ? ic('check') : '') + '</button><button class="grow" style="text-align:left;min-height:44px" data-a="edititem" data-v="' + esc(i.id) + '"><div class="txt">' + esc(i.text) + (i.qty ? ' <span class="mute">× ' + esc(i.qty) + '</span>' : '') + '</div>' +
-        (i.due ? '<div class="small" style="font-weight:700;color:' + (late ? 'var(--ink)' : 'var(--mute)') + '">' + (late ? 'Overdue · ' : 'Due ') + esc(dayLabel(i.due)) + '</div>' : '') + '</button>' + (who ? av(who, 'sm') : '') + '</div>';
+      return '<div class="li' + (i.done ? ' done' : '') + '"><button class="chk' + (i.done ? ' on' : '') + '" data-a="tick" data-v="' + esc(i.id) + '" aria-label="' + (i.done ? 'Mark not done' : 'Mark done') + ': ' + esc(i.text) + '">' + (i.done ? '✓' : '') + '</button><button class="grow" style="text-align:left;min-height:44px" data-a="edititem" data-v="' + esc(i.id) + '"><div class="txt">' + esc(i.text) + (i.qty ? ' <span class="mute">× ' + esc(i.qty) + '</span>' : '') + '</div>' +
+        (i.due ? '<div class="small" style="font-weight:700;color:' + (late ? 'var(--no)' : 'var(--mute)') + '">' + (late ? 'Overdue · ' : 'Due ') + esc(dayLabel(i.due)) + '</div>' : '') + '</button>' + (who ? av(who, 'sm') : '') + '</div>';
     }
     var add = '<div class="addbar"><input type="text" id="newitem" placeholder="' + (V.list === 'shop' ? 'Add something to buy' : 'Add a to-do') + '" enterkeyhint="done" autocomplete="off"><button class="btn" data-a="additem" aria-label="Add">＋</button></div>';
     return seg + add + '<div class="card">' + (open.length ? open.map(row).join('') : '<div class="empty"><span class="big">' + (V.list === 'shop' ? '🧺' : '🎈') + '</span>' + (V.list === 'shop' ? 'Nothing to buy right now.' : 'No to-dos. Nice.') + '</div>') + '</div>' +
@@ -851,19 +826,19 @@
       var all = S.rewards.map(function (r) {
         return '<button class="prize' + (r.on === 0 ? ' locked' : '') + '" data-a="editreward" data-v="' + esc(r.id) + '"><div class="em">' + esc(r.emoji || '🎁') + '</div><div class="t">' + esc(r.title) + '</div><div class="row">' + coin(r.c) + '<span class="mute small num">' + esc(JF.rp(r.c * S.coinRp)) + '</span></div>' + (r.on === 0 ? '<span class="tag">Hidden</span>' : '') + '</button>';
       }).join('');
-      return '<button class="back-link" data-a="tab" data-v="family">' + ic('left') + 'Family</button><div class="grid2"><div><div class="sec" style="margin-top:6px"><h2>Rewards in the shop</h2><button class="link" data-a="addreward">Add</button></div><div class="shop">' + all + '</div></div><div><div class="sec" style="margin-top:6px"><h2>Wallets</h2></div>' + wallets +
+      return '<button class="link pri-text" data-a="tab" data-v="family" style="font-weight:800;min-height:44px;margin-bottom:6px">‹ Family</button><div class="grid2"><div><div class="sec" style="margin-top:6px"><h2>Rewards in the shop</h2><button class="link" data-a="addreward">Add</button></div><div class="shop">' + all + '</div></div><div><div class="sec" style="margin-top:6px"><h2>Wallets</h2></div>' + wallets +
         '<div class="card"><div class="row"><span style="font-size:28px">🪙</span><div class="grow"><b>1 coin = ' + esc(JF.rp(S.coinRp)) + '</b><div class="mute small">Change it in Family, Settings.</div></div></div></div></div></div>';
     }
     var st = S.stats[m.id], sm = simple(m), unit = sm ? 'star' : 'coin';
-    var wallet = '<div class="hero gold"><div class="wallet"><div class="grow"><div class="lvl">My wallet</div><div class="big num">' + (sm ? '<svg class="ico l" viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--gold)" d="M12 2.5l2.9 6.1 6.6.8-4.9 4.5 1.3 6.6L12 17.2 6.1 20.5l1.3-6.6L2.5 9.4l6.6-.8z"/></svg>' : '<svg class="ico l" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="var(--gold)"/></svg>') + st.coins + '</div><div class="xp">' + (sm ? 'stars to spend' : 'coins to spend') + '</div></div></div></div>';
+    var wallet = '<div class="hero" style="--c:' + col(m) + '"><div class="wallet"><div style="font-size:46px">👛</div><div class="grow"><div class="lvl">My wallet</div><div class="big num">' + (sm ? '⭐ ' : '🪙 ') + st.coins + '</div><div class="xp">' + (sm ? 'stars to spend' : 'coins to spend') + '</div></div></div></div>';
     var rs = S.rewards.filter(function (r) { return r.on !== 0; }), nxt = nextReward(st);
     var prizes = rs.map(function (r) {
       var c = Number(r.c) || 0, can = st.coins >= c, more = c - st.coins, isNext = nxt && nxt.id === r.id;
       var cost = sm ? stars(c) : coin(c);
-      var prog = can ? '' : bar(st.coins / c, 'coral prog');
+      var prog = can ? '' : (sm ? stickerRow(st.coins / c) : '<div class="bar prog"><i style="width:' + (Math.min(1, st.coins / c) * 100).toFixed(1) + '%"></i></div>');
       var moreTxt = can ? '' : '<div class="more num">' + more + ' more' + (isNext ? '!' : '') + '</div>';
       return '<div class="prize' + (isNext ? ' next' : '') + '"><div class="em">' + esc(r.emoji || '🎁') + '</div><div class="grow" style="display:flex;flex-direction:column;gap:8px;flex:1;width:100%">' + (isNext ? '<div class="sub">Next up</div>' : '') + '<div class="t">' + esc(kidText(r.title)) + '</div>' + cost + prog + moreTxt +
-        (can ? '<button class="btn sm coral" data-a="buy" data-v="' + esc(r.id) + '">Get it</button>' : '') + '</div></div>';
+        (can ? '<button class="btn sm" data-a="buy" data-v="' + esc(r.id) + '">Get it</button>' : '') + '</div></div>';
     }).join('');
     var mine = S.buys.filter(function (e) { return e.d.m === m.id; }).slice(-8).reverse();
     var treats = mine.length ? '<div class="sec"><h2>My treats</h2></div><div class="card">' + mine.map(function (e) {
@@ -908,7 +883,7 @@
   function familyView() {
     var par = isParent();
     var wv = weekVerse(), fromPlan = !!JF.weekVerse(planAll(), S.today), edit = par && !fromPlan;
-    var verse = wv ? '<div class="verse"' + (edit ? ' data-a="verse" role="button" tabindex="0"' : '') + '><span class="cap">Verse of the week' + (fromPlan ? ' · from the Bible plan' : '') + '</span><q>' + esc(wv.t) + '</q><div class="ref">' + esc(wv.ref || '') + '</div></div>' : (par ? '<button class="card" style="width:100%" data-a="verse">＋ Add a verse of the week</button>' : '');
+    var verse = wv ? '<div class="verse"' + (edit ? ' data-a="verse" role="button" tabindex="0"' : '') + '><div class="small" style="font-weight:800;opacity:.85;margin-bottom:8px">Verse of the week' + (fromPlan ? ' · from the Bible plan' : '') + '</div><q>' + esc(wv.t) + '</q><div class="ref">' + esc(wv.ref || '') + '</div></div>' : (par ? '<button class="card" style="width:100%" data-a="verse">＋ Add a verse of the week</button>' : '');
     var pr = S.prayers.filter(function (p) { return !p.ans; }), ans = S.prayers.filter(function (p) { return p.ans; }).slice(0, 5);
     function prow(p) { var who = S.byId[p.by]; return '<div class="prayer' + (p.ans ? ' ans' : '') + '">' + (who ? av(who, 'sm') : '<span class="av sm">🙏</span>') + '<div class="grow"><div class="txt">' + esc(p.text) + '</div>' + (p.ans ? '<div class="amen">🙌 Answered</div>' : '') + '</div>' + (p.ans ? '' : '<button class="btn sm alt" data-a="answered" data-v="' + esc(p.id) + '" aria-label="Mark as answered">🙌</button>') + '</div>'; }
     var prayer = '<div class="sec"><h2>Prayer wall</h2><button class="link" data-a="addpray">Add</button></div><div class="card">' + (pr.length ? pr.map(prow).join('') : '<div class="empty">Add something to pray for together.</div>') + (ans.length ? '<div class="small mute" style="font-weight:800;margin:12px 0 2px">Answered</div>' + ans.map(prow).join('') : '') + '</div>';
@@ -938,6 +913,7 @@
     var par = isParent();
     var v = U.sheet(isNew ? 'Add family member' : m.name, '<label class="f">Name</label><input type="text" name="name" value="' + esc(m.name || '') + '"' + (isNew ? ' autofocus' : '') + '>' +
       '<label class="f">Face</label>' + U.emojis('emoji', MEMBER_EMO, m.emoji) +
+      '<label class="f">Color</label><div class="chips" data-group="color">' + COLORS.map(function (c) { return '<button type="button" data-chip="' + c + '" class="chip' + (c === m.color ? ' on' : '') + '" style="width:44px;padding:0;background:' + c + '" aria-label="' + esc(COLORNAME[c] || 'This color') + '"></button>'; }).join('') + '</div>' +
       (par ? '<label class="f">Role</label>' + U.chips('role', [['parent', 'Parent'], ['kid', 'Child']], m.role) + '<label class="f">Birthday</label><input type="date" name="bday" value="' + esc(m.bday || '') + '">' : '') +
       (par && m.role === 'parent' && !isNew ? '<button class="btn alt wide" data-x="pin" style="margin-top:16px">' + (m.pin ? 'Change PIN' : 'Set a PIN') + '</button>' : '') +
       '<div class="foot">' + (par && !isNew && m.id !== ST.me ? '<button class="btn no" data-x="del">Remove</button>' : '') + '<button class="btn" data-x="save">Save</button></div>');
