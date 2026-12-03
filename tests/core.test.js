@@ -216,7 +216,7 @@ ok(pd.state === 'before' && pd.day === '2026-12-01', 'before the plan: nearest i
 pd = JF.planDay(PLAN, '2027-01-04');
 ok(pd.state === 'after' && pd.day === '2026-12-31' && pd.i === 30, 'after the plan: nearest is the last day');
 // version by age
-ok(JF.readVer({ bday: '2016-11-17' }, '2026-12-03') === 'older', 'age 10 reads the older version');
+ok(JF.readVer({ bday: '2016-05-20' }, '2026-12-03') === 'older', 'age 10 reads the older version');
 ok(JF.readVer({ bday: '2020-12-20' }, '2026-12-03') === 'younger', 'age 5 listens');
 ok(JF.readVer({ bday: '2018-12-03' }, '2026-12-03') === 'older' && JF.readVer({ bday: '2018-12-04' }, '2026-12-03') === 'younger', 'age 8 turns older on the birthday');
 ok(JF.readVer({ bday: '2020-01-01', read: 'older' }, '2026-12-03') === 'older', 'a parent can set the version');
