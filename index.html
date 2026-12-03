@@ -3,10 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#FFF6EA" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1A1410" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" data-s="light" content="#FFF6EA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" data-s="dark" content="#1A1410" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<script>
+/* Theme: runs before the CSS paints so there is no flash. Stored on this device only. */
+window.jfTheme=(function(){var K="jfam-theme",C={light:"#FFF6EA",dark:"#1A1410"};
+function get(){try{var v=localStorage.getItem(K);return v==="light"||v==="dark"?v:"auto"}catch(e){return"auto"}}
+function paint(t){var r=document.documentElement;if(t==="light"||t==="dark")r.setAttribute("data-theme",t);else r.removeAttribute("data-theme");
+var m=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<m.length;i++){var d=m[i].getAttribute("data-s");if(t==="auto"){m[i].setAttribute("media","(prefers-color-scheme: "+d+")");m[i].setAttribute("content",C[d])}else{m[i].removeAttribute("media");m[i].setAttribute("content",C[t])}}}
+function set(t){var ok=true;try{if(t==="auto")localStorage.removeItem(K);else localStorage.setItem(K,t)}catch(e){ok=false}paint(t);return ok}
+paint(get());
+return{get:get,set:set,paint:paint}})();
+</script>
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="JFam">
 <meta name="robots" content="noindex, nofollow">
@@ -14,17 +24,17 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=7">
+<link rel="stylesheet" href="css/app.css?v=8">
 </head>
 <body>
 <main id="app" class="app"></main>
 <nav id="tabs" class="tabs" aria-label="Main"></nav>
 <noscript><p style="padding:24px">JFam needs JavaScript turned on.</p></noscript>
-<script src="js/core.js?v=7"></script>
-<script src="js/seed.js?v=7"></script>
-<script src="js/plan-dec2026.js?v=7"></script>
-<script src="js/ui.js?v=7"></script>
-<script src="js/store.js?v=7"></script>
-<script src="js/app.js?v=7"></script>
+<script src="js/core.js?v=8"></script>
+<script src="js/seed.js?v=8"></script>
+<script src="js/plan-dec2026.js?v=8"></script>
+<script src="js/ui.js?v=8"></script>
+<script src="js/store.js?v=8"></script>
+<script src="js/app.js?v=8"></script>
 </body>
 </html>

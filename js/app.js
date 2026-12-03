@@ -327,6 +327,14 @@
     var right = nextTreatCard(m) + (mine && !sm ? '<div class="sec"><h2>Today for you</h2></div>' + mine : '') + fgoalCards();
     return '<div class="grid2"><div>' + leftCol + '</div><div>' + right + '</div></div>';
   }
+  // Look: Auto follows the phone. Saved on this device only, never sent to the Sheet.
+  function lookSeg() {
+    var cur = window.jfTheme ? window.jfTheme.get() : 'auto';
+    return '<div class="seg" role="radiogroup" aria-label="Look" style="margin-bottom:0">' + [['light', '☀️ Light'], ['dark', '🌙 Dark'], ['auto', '📱 Auto']].map(function (o) {
+      return '<button role="radio" aria-checked="' + (cur === o[0]) + '" class="' + (cur === o[0] ? 'on' : '') + '" data-a="theme" data-v="' + o[0] + '">' + o[1] + '</button>';
+    }).join('') + '</div>';
+  }
+  function lookCard() { return '<div class="sec"><h2>Look</h2></div><div class="card">' + lookSeg() + '</div>'; }
   function meView() {
     var m = me(), sm = simple(m);
     var mine = myAgenda(m, 1);
@@ -335,7 +343,7 @@
       '<div class="card"><div class="row" style="margin-bottom:6px"><h3 class="grow">Prayer wall</h3><button class="btn sm alt" data-a="addpray">Add a prayer</button></div>' +
       (pr.length ? pr.slice(0, 6).map(function (p) { var who = S.byId[p.by]; return '<div class="prayer">' + (who ? av(who, 'sm') : '<span class="av sm">🙏</span>') + '<div class="grow"><div class="txt">' + esc(p.text) + '</div></div></div>'; }).join('') : '<div class="empty">Nothing yet. Add something to pray about.</div>') + '</div>';
     var left = hero(m) + goalCard(m) + badgeCard(m, sm);
-    var right = (mine && !sm ? '<div class="sec"><h2>Today for you</h2></div>' + mine : '') + fam;
+    var right = (mine && !sm ? '<div class="sec"><h2>Today for you</h2></div>' + mine : '') + fam + lookCard();
     return '<div class="grid2"><div>' + left + '</div><div>' + right + '</div></div>';
   }
   function weekVerse() {
@@ -894,6 +902,7 @@
       '<button class="setrow" data-a="setowner"><span class="ic">📱</span><span class="grow">Set this phone up for…</span><span class="mute small">' + esc(ownerMember() ? ownerMember().name : 'Nobody') + '</span><span class="go">›</span></button>' +
       '<button class="setrow" data-a="lock"><span class="ic">🔒</span><span class="grow">Lock parent mode now</span><span class="go">›</span></button></div>' : '';
     var dev = '<div class="sec"><h2>This device</h2></div><div class="card">' +
+      '<div style="padding:6px 0 10px;border-bottom:1px solid var(--line)"><div class="mute small" style="font-weight:800;margin:0 2px 6px">Look</div>' + lookSeg() + '</div>' +
       '<button class="setrow" data-a="sound"><span class="ic">' + (U.soundOn() ? '🔊' : '🔈') + '</span><span class="grow">Sounds</span><span class="mute small">' + (U.soundOn() ? 'On' : 'Off') + '</span></button>' +
       '<button class="setrow" data-a="syncinfo"><span class="ic">☁️</span><span class="grow">Sync and connection</span><span class="go">›</span></button>' +
       '<button class="setrow" data-a="who"><span class="ic">⇄</span><span class="grow">Switch person</span><span class="go">›</span></button></div>';
@@ -1205,6 +1214,11 @@
     member: function (d) { memberSheet(S.byId[d.v]); },
     addmember: function () { memberSheet(null); },
     link: function () { linkSheet(); },
+    theme: function (d) {
+      var ok = window.jfTheme ? window.jfTheme.set(d.v) : false;
+      render();
+      if (!ok) U.toast('This phone would not save your choice, so the look will go back to Auto when you close JFam.', true);
+    },
     sound: function () { try { localStorage.setItem('jf-sound', U.soundOn() ? '0' : '1'); } catch (e) {} render(); U.chime(); },
     syncinfo: function () {
       if (kidMe()) { syncStatusSheet(); return; }

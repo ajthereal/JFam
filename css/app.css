@@ -8,20 +8,30 @@
   --coin: #F2B01E; --coin-ink: #6B4A00; --ok: #23A26D; --ok-bg: #DFF5EA; --wait: #E89B0C; --wait-bg: #FFF1D3; --no: #D9483B; --no-bg: #FDE4E1;
   --morning: #FFE7A3; --day: #CFE9FF; --evening: #E3D9FF;
   --no-ink: #A92A1D; --ok-ink: #0F6B44; --lab-green: #C9F0D6; --lab-pink: #FFD3E1;
+  --coin-bg: #FFE9A8; --tag-wait-ink: #8A5A00; --tag-wait-bg: #FFE2A0; --tag-ok-ink: #0F6B44; --tag-ok-bg: #BDEBD3; --got-ink: #0F6B44;
   --r: 22px; --tap: 48px; --focus: #B93A12;
   --font: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
+/* Theme. Each color that changes in dark is written once as light-dark(light, dark), so the Auto, Light and Dark
+   choices share one set of values and cannot drift apart. The color-scheme line decides which side wins. */
+@supports (color: light-dark(#000, #fff)) {
   :root {
-    --bg: #1A1410; --dot: #261D16; --card: #261E17; --card2: #31271F; --line: #3A2F25;
-    --ink: #FFF2E2; --mute: #C4B19C; --soft: #8D7B68;
-    --ledge: rgba(0, 0, 0, .45); --shadow: 0 1px 2px rgba(0,0,0,.3);
-    --ok-bg: #173A2A; --wait-bg: #3D2E0F; --no-bg: #43201C;
-    --morning: #574617; --day: #1C3D57; --evening: #3B2F66;
-    --focus: #FFB48F; --no-ink: #FF9C90; --ok-ink: #7FE3B4; --lab-green: #1F4A35; --lab-pink: #5A2A3C; --pri-text: #FF8F63; --pri-ledge: #7A2205;
-    color-scheme: dark;
+    --bg: light-dark(#FFF6EA, #1A1410); --dot: light-dark(#F1E2CC, #261D16); --card: light-dark(#FFFFFF, #261E17); --card2: light-dark(#FBF0E1, #31271F); --line: light-dark(#EEDFCB, #3A2F25);
+    --ink: light-dark(#2A1F16, #FFF2E2); --mute: light-dark(#7B6A59, #C4B19C); --soft: light-dark(#A8977F, #8D7B68);
+    --ledge: light-dark(rgba(110, 72, 30, .14), rgba(0, 0, 0, .45));
+    --shadow: 0 1px 2px light-dark(rgba(90, 60, 20, .06), rgba(0, 0, 0, .3)), 0 8px 24px light-dark(rgba(90, 60, 20, .06), transparent);
+    --ok-bg: light-dark(#DFF5EA, #173A2A); --wait-bg: light-dark(#FFF1D3, #3D2E0F); --no-bg: light-dark(#FDE4E1, #43201C);
+    --morning: light-dark(#FFE7A3, #574617); --day: light-dark(#CFE9FF, #1C3D57); --evening: light-dark(#E3D9FF, #3B2F66);
+    --focus: light-dark(#B93A12, #FFB48F); --no-ink: light-dark(#A92A1D, #FF9C90); --ok-ink: light-dark(#0F6B44, #7FE3B4);
+    --lab-green: light-dark(#C9F0D6, #1F4A35); --lab-pink: light-dark(#FFD3E1, #5A2A3C); --pri-text: light-dark(#C93F12, #FF8F63); --pri-ledge: light-dark(#8F2A07, #7A2205);
+    --coin-bg: light-dark(#FFE9A8, #4A3A0E); --coin-ink: light-dark(#6B4A00, #FFE08A);
+    --tag-wait-ink: light-dark(#8A5A00, #FFD98A); --tag-wait-bg: light-dark(#FFE2A0, #5A400D);
+    --tag-ok-ink: light-dark(#0F6B44, #9FF0C9); --tag-ok-bg: light-dark(#BDEBD3, #155338); --got-ink: light-dark(#0F6B44, #9FF0C9);
+    color-scheme: light dark;
   }
+  :root[data-theme=light] { color-scheme: light; }
+  :root[data-theme=dark] { color-scheme: dark; }
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { -webkit-text-size-adjust: 100%; }
@@ -125,7 +135,7 @@ h1 { font-size: 30px; } h2 { font-size: 21px; } h3 { font-size: 17px; }
 .quest .em { width: 50px; height: 50px; border-radius: 15px; background: var(--card2); display: grid; place-items: center; font-size: 28px; flex: none; }
 .quest .t { font-weight: 800; font-size: 17px; line-height: 1.2; }
 .quest .s { font-size: 13px; color: var(--mute); font-weight: 600; margin-top: 2px; }
-.coin { display: inline-flex; align-items: center; gap: 4px; font-weight: 900; color: var(--coin-ink); background: #FFE9A8; border-radius: 999px; padding: 2px 9px 2px 5px; font-size: 14px; }
+.coin { display: inline-flex; align-items: center; gap: 4px; font-weight: 900; color: var(--coin-ink); background: var(--coin-bg); border-radius: 999px; padding: 2px 9px 2px 5px; font-size: 14px; }
 .coin::before { content: ""; width: 15px; height: 15px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #FFE27A, var(--coin) 60%, #C98A00); box-shadow: inset 0 -1px 0 rgba(0,0,0,.15); }
 .quest .go { min-width: 92px; }
 .quest.wait { background: var(--wait-bg); box-shadow: 0 4px 0 color-mix(in srgb, var(--wait) 35%, transparent); }
@@ -133,8 +143,7 @@ h1 { font-size: 30px; } h2 { font-size: 21px; } h3 { font-size: 17px; }
 .quest.ok .t { text-decoration: line-through; text-decoration-thickness: 2px; opacity: .7; }
 .quest.taken { opacity: .55; }
 .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 800; padding: 6px 10px; border-radius: 12px; white-space: nowrap; }
-.tag.wait { color: #8A5A00; background: #FFE2A0; } .tag.ok { color: #0F6B44; background: #BDEBD3; } .tag.no { color: var(--no-ink); background: var(--no-bg); }
-@media (prefers-color-scheme: dark) { .tag.wait { color: #FFD98A; background: #5A400D; } .tag.ok { color: #9FF0C9; background: #155338; } .coin { background: #4A3A0E; color: #FFE08A; } }
+.tag.wait { color: var(--tag-wait-ink); background: var(--tag-wait-bg); } .tag.ok { color: var(--tag-ok-ink); background: var(--tag-ok-bg); } .tag.no { color: var(--no-ink); background: var(--no-bg); }
 .pop { animation: pop .45s cubic-bezier(.2,1.6,.4,1); }
 @keyframes pop { 0% { transform: scale(.9); } 100% { transform: scale(1); } }
 
@@ -292,9 +301,8 @@ canvas.confetti { position: fixed; inset: 0; z-index: 90; pointer-events: none; 
 @media (min-width: 900px) { .app.full { padding-left: max(16px, env(safe-area-inset-left)); } }
 .app.full > .banner { max-width: 760px; margin-left: auto; margin-right: auto; }
 .pri-text { color: var(--pri-text); }
-.star { display: inline-flex; align-items: center; gap: 4px; font-weight: 900; font-size: 15px; color: var(--coin-ink); background: #FFE9A8; border-radius: 999px; padding: 2px 10px 2px 7px; }
+.star { display: inline-flex; align-items: center; gap: 4px; font-weight: 900; font-size: 15px; color: var(--coin-ink); background: var(--coin-bg); border-radius: 999px; padding: 2px 10px 2px 7px; }
 .star::before { content: "⭐"; font-size: 14px; }
-@media (prefers-color-scheme: dark) { .star { background: #4A3A0E; color: #FFE08A; } }
 
 /* the Bible time card on Today */
 .bt { --c: var(--pri); position: relative; overflow: hidden; background: var(--card); border-radius: 28px; padding: 18px 16px 16px; margin-bottom: 16px; border: 3px solid color-mix(in srgb, var(--c) 55%, transparent); box-shadow: 0 6px 0 color-mix(in srgb, var(--c) 45%, transparent); }
@@ -346,8 +354,7 @@ canvas.confetti { position: fixed; inset: 0; z-index: 90; pointer-events: none; 
 .tile .stk { width: 100%; min-height: 60px; font-size: 20px; border-radius: 20px; }
 .tile.ok { background: var(--ok-bg); box-shadow: 0 5px 0 color-mix(in srgb, var(--ok) 35%, transparent); }
 .tile.ok .pic { animation: stamp .5s cubic-bezier(.2,1.8,.4,1); }
-.tile .got { display: inline-flex; align-items: center; gap: 6px; min-height: 60px; font-size: 20px; font-weight: 900; color: #0F6B44; }
-@media (prefers-color-scheme: dark) { .tile .got { color: #9FF0C9; } }
+.tile .got { display: inline-flex; align-items: center; gap: 6px; min-height: 60px; font-size: 20px; font-weight: 900; color: var(--got-ink); }
 .tile.again { background: var(--no-bg); }
 .tile.taken { opacity: .78; }
 .tile .undo { min-height: 44px; font-size: 13px; font-weight: 800; color: var(--mute); padding: 0 12px; }
