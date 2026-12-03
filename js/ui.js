@@ -26,7 +26,7 @@
     closeNow();
     ret = from;
     var v = document.createElement('div'); v.className = 'veil';
-    v.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-label="' + U.esc(title) + '" tabindex="-1"><div class="grab"></div><div class="hd"><h2>' + U.esc(title) + '</h2><button class="iconbtn" data-close aria-label="Close">✕</button></div><div class="bd">' + body + '</div></div>';
+    v.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-label="' + U.esc(title) + '" tabindex="-1"><div class="grab"></div><div class="hd"><h2>' + U.esc(title) + '</h2><button class="iconbtn" data-close aria-label="Close"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="bd">' + body + '</div></div>';
     v.addEventListener('click', function (e) {
       if (e.target === v || e.target.closest('[data-close]')) { U.closeSheet(); return; }
       var c = e.target.closest('[data-chip]');
@@ -119,7 +119,7 @@
     var c = document.createElement('canvas'); c.className = 'confetti'; document.body.appendChild(c);
     var dpr = window.devicePixelRatio || 1, W = innerWidth, H = innerHeight; c.width = W * dpr; c.height = H * dpr;
     var x = c.getContext('2d'); x.scale(dpr, dpr);
-    var cols = ['#FF6B3D', '#F2B01E', '#23A26D', '#3E6FE0', '#E2577A', '#9A5BE0'], P = [];
+    var cols = ['#2F6FDB', '#12A594', '#F5A524', '#E5484D', '#FFD66B', '#6C9BF2'], P = [];
     for (var i = 0; i < (n || 140); i++) P.push({ x: W / 2 + (Math.random() - .5) * 80, y: H * .45, vx: (Math.random() - .5) * 14, vy: -Math.random() * 15 - 5, r: Math.random() * 6 + 4, a: Math.random() * 6, va: (Math.random() - .5) * .3, c: cols[i % cols.length] });
     var t0 = performance.now();
     (function f(t) {
