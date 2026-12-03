@@ -10,46 +10,71 @@
   var EV_EMO = ['📅', '🚐', '🏫', '⛪', '🏊', '🎾', '🦷', '🩺', '🎂', '✈️', '🍽️', '🎹', '⚽', '🛒', '👵', '🎉', '📝', '🌙'];
   var MEMBER_EMO = ['🦁', '🌻', '🐉', '🦄', '🐻', '🐼', '🦊', '🐯', '🐨', '🐸', '🦋', '🐬', '🦖', '🐧', '🌸', '⭐'];
   var COLORS = ['#0F9E8E', '#E2577A', '#3E6FE0', '#9A5BE0', '#F08A24', '#D94A3B', '#2E9E4F', '#C2417F'];
+  var COLORNAME = { '#0F9E8E': 'Teal', '#E2577A': 'Pink', '#3E6FE0': 'Blue', '#9A5BE0': 'Purple', '#F08A24': 'Orange', '#D94A3B': 'Red', '#2E9E4F': 'Green', '#C2417F': 'Magenta' };
   var DAYN = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   var PARTS = { morning: ['🌅', 'Morning'], day: ['☀️', 'During the day'], evening: ['🌙', 'Evening'] };
 
   function me() { return S && S.byId[ST.me] && !S.byId[ST.me].del ? S.byId[ST.me] : null; }
   function isParent() { var m = me(); return !!(m && m.role === 'parent'); }
   function name(id) { var m = S.byId[id]; return m ? m.name : 'Someone'; }
-  function av(m, cls) { if (!m) return ''; return '<span class="av ' + (cls || '') + '" style="--c:' + esc(m.color || '#999') + '" aria-hidden="true">' + esc(m.emoji || '🙂') + '</span>'; }
+  function av(m, cls) { if (!m) return ''; return '<span class="av ' + (cls || '') + '" style="--c:' + col(m) + '" aria-hidden="true">' + esc(m.emoji || '🙂') + '</span>'; }
   function coin(n) { return '<span class="coin num">' + (n > 0 ? '' : '') + esc(n) + '</span>'; }
+  function col(m) { return JF.color(m && m.color, '#8A6D5A'); }
+  // Calendar days are plain dates: always format them in UTC so the device time zone cannot move them.
+  function fmtDay(d, o) { var x = Object.assign({ timeZone: 'UTC' }, o); return JF.parseDay(d).toLocaleDateString('en-GB', x); }
   function dayLabel(d) {
     if (d === S.today) return 'Today';
     if (d === JF.addDays(S.today, 1)) return 'Tomorrow';
     if (d === JF.addDays(S.today, -1)) return 'Yesterday';
-    var x = JF.parseDay(d);
-    return DAYN[JF.isoDow(d)] + ' ' + x.getDate() + ' ' + x.toLocaleString('en-GB', { month: 'short' });
+    return DAYN[JF.isoDow(d)] + ' ' + fmtDay(d, { day: 'numeric', month: 'short' });
   }
-  function clock(ts) { var d = new Date(ts); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
-  function when(ts) { var d = JF.dayOf(new Date(ts)); return (d === S.today ? 'today' : dayLabel(d)) + ' at ' + clock(ts); }
-  function greet() { var h = new Date().getHours(); return h < 11 ? 'Good morning' : h < 15 ? 'Good afternoon' : h < 19 ? 'Good evening' : 'Good night'; }
+  var clock = JF.clock;
+  function when(ts) { var d = JF.dayOf(ts); return (d === S.today ? 'today' : dayLabel(d)) + ' at ' + clock(ts); }
+  function greet() { var h = JF.hourOf(Date.now()); return h < 11 ? 'Good morning' : h < 15 ? 'Good afternoon' : h < 19 ? 'Good evening' : 'Good night'; }
+  // The member this device belongs to, and whether that is a child (then parent buttons stay behind a parent PIN).
+  function ownerMember() { var m = !ST.demo && ST.owner && S && S.byId[ST.owner]; return m && !m.del ? m : null; }
+  function kidOwned() { var o = ownerMember(); return !!(o && o.role === 'kid'); }
 
   /* ================= shell ================= */
-  function render() {
+  function typing() { var a = document.activeElement; return !!(a && a !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && U.$('#app').contains(a)); }
+  function render(src) {
+    // A sync must not pull the screen from under someone who is typing. It shows when they leave the box.
+    if (src === 'sync' && typing()) { V.dirty = true; return; }
+    V.dirty = false;
+    var keep = null, a = document.activeElement, root = U.$('#app'), tabs = U.$('#tabs');
+    if (a && a !== document.body && root.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && (a.id || a.name)) {
+      keep = { id: a.id, name: a.name, value: a.value, s: a.selectionStart, e: a.selectionEnd };
+    }
+    var scroll = window.pageYOffset;
     S = JF.build(ST.log);
-    var root = U.$('#app'), tabs = U.$('#tabs');
-    if (me() && isParent() && me().pin && !ST.unlocked(me().id)) { ST.me = ''; }
-    if (!ST.conn && !ST.demo && !ST.log.length) { tabs.innerHTML = ''; root.innerHTML = welcomeView(); return; }
-    if (!S.members.length) { tabs.innerHTML = ''; root.innerHTML = (ST.sync.state === 'busy' || (!ST.sync.at && ST.sync.state !== 'err')) && ST.conn ? loadingView() : setupView(); return; }
-    if (!me()) { tabs.innerHTML = ''; root.innerHTML = whoView(); return; }
-    var views = { home: isParent() ? parentHome : kidHome, agenda: agendaView, lists: listsView, shop: shopView, family: familyView };
-    root.innerHTML = topBar() + banners() + (views[V.tab] || views.home)();
-    tabs.innerHTML = tabBar();
-    if (!isParent()) setTimeout(checkCelebrations, 350);
+    var o = ownerMember();
+    if (o && !me() && !V.pick) { ST.me = o.id; }
+    // Parent mode closes when idle (not on the phone that belongs to that parent).
+    if (me() && isParent() && me().pin && !ST.unlocked(me().id) && !(o && o.id === me().id)) { ST.me = o && !V.pick ? o.id : ''; }
+    if (!ST.conn && !ST.demo && !ST.log.length) { tabs.innerHTML = ''; root.innerHTML = welcomeView(); }
+    else if (!S.members.length) { tabs.innerHTML = ''; root.innerHTML = (ST.sync.state === 'busy' || (!ST.sync.at && ST.sync.state !== 'err')) && ST.conn ? loadingView() : setupView(); }
+    else if (!me()) { tabs.innerHTML = ''; root.innerHTML = whoView(); }
+    else {
+      var views = { home: isParent() ? parentHome : kidHome, agenda: agendaView, lists: listsView, shop: shopView, family: familyView };
+      root.innerHTML = topBar() + banners() + (views[V.tab] || views.home)();
+      tabs.innerHTML = tabBar();
+      if (!isParent()) setTimeout(checkCelebrations, 350);
+    }
+    if (keep) {
+      var el = (keep.id && document.getElementById(keep.id)) || (keep.name && U.$('#app [name="' + keep.name + '"]'));
+      if (el) { try { el.value = keep.value; el.focus({ preventScroll: true }); if (keep.s != null && el.setSelectionRange) el.setSelectionRange(keep.s, keep.e); } catch (e) {} }
+    }
+    if (Math.abs(window.pageYOffset - scroll) > 1) window.scrollTo(0, scroll);
   }
   ST.on(render);
+  document.addEventListener('focusout', function () { setTimeout(function () { if (V.dirty && !typing()) render(); }, 60); });
 
   function topBar() {
     var m = me();
     var titles = { home: greet() + ',', agenda: 'Family agenda', lists: 'Lists', shop: isParent() ? 'Rewards' : 'Shop', family: 'Family' };
     var big = V.tab === 'home' ? esc(m.name) : esc(titles[V.tab]);
-    var sub = V.tab === 'home' ? titles.home : new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-    return '<header class="top"><button class="me-btn" style="background:color-mix(in srgb,' + esc(m.color) + ' 22%, var(--card))" data-a="who" aria-label="Switch person (now ' + esc(m.name) + ')">' + esc(m.emoji) + '</button>' +
+    var sub = V.tab === 'home' ? titles.home : fmtDay(S.today, { weekday: 'short', day: 'numeric', month: 'short' });
+    return '<header class="top"><button class="me-btn" style="background:color-mix(in srgb,' + col(m) + ' 22%, var(--card))" data-a="who" aria-label="Switch person (now ' + esc(m.name) + ')">' + esc(m.emoji) + '</button>' +
       '<div class="hello"><div class="mute">' + sub + '</div><h1>' + big + '</h1></div>' + syncPill() + '</header>';
   }
   function syncPill() {
@@ -60,16 +85,18 @@
     else if (ST.sync.state === 'busy') { cls = 'busy'; txt = 'Syncing'; }
     else if (ST.sync.state === 'err') { cls = 'err'; txt = 'Not synced'; }
     else if (n) { cls = 'busy'; txt = n + ' to sync'; }
+    else if (ST.sync.at && ST.legacy) { cls = 'busy'; txt = 'Old save method'; }
     else if (ST.sync.at) { cls = 'ok'; txt = 'Synced'; }
     else txt = 'Connecting';
-    return '<button class="pill ' + cls + '" data-a="syncinfo" aria-label="Sync status: ' + txt + '"><i class="dot"></i>' + txt + '</button>';
+    return '<button class="pill ' + cls + '" data-a="syncinfo" aria-label="Sync status, ' + txt + '"><i class="dot"></i>' + txt + '</button>';
   }
   function banners() {
     var out = '';
     if (V.hashNote) out += '<div class="banner info"><span class="grow">' + esc(V.hashNote) + '</span><button data-a="hidenote">OK</button></div>';
     if (ST.sync.state === 'err' && ST.sync.msg) out += '<div class="banner" role="alert"><span class="grow">' + esc(ST.sync.msg) + '</span><button data-a="syncnow">Try again</button></div>';
-    if (ST.sync.storeErr) out += '<div class="banner" role="alert"><span class="grow">' + esc(ST.sync.storeErr) + '</span></div>';
-    if (ST.demo) out += '<div class="banner info"><span class="grow">This is a sample family to look around. Nothing here is saved to your Sheet.</span><button data-a="enddemo">Leave</button></div>';
+    if (ST.storeErr) out += '<div class="banner" role="alert"><span class="grow">' + esc(ST.storeErr) + '</span></div>';
+    if (ST.legacy && ST.conn && !ST.demo) out += '<div class="banner info"><span class="grow">' + esc(ST.legacyMsg) + '</span></div>';
+    if (ST.demo) out += '<div class="banner info"><span class="grow">This is a sample family to look around. Nothing you do here is kept.</span><button data-a="enddemo">Leave</button></div>';
     return out;
   }
   function tabBar() {
@@ -84,7 +111,7 @@
   function welcomeView() {
     return '<div class="welcome"><div class="logo" aria-hidden="true">🏡</div><h1>JFam</h1>' +
       '<p>Chores turn into quests, quests turn into pocket money, and the whole family\'s week sits in one place.</p>' +
-      '<div class="card"><h3>Connect to your family Sheet</h3><ol class="steps"><li>Open HQ and tap Sync. It shows your Apps Script address and secret code.</li><li>Copy each one and paste it below.</li><li>Tap Connect. Your family is already waiting in the Sheet.</li></ol>' +
+      '<div class="card"><h3>Connect to your family Sheet</h3><ol class="steps"><li>Open HQ and tap Sync. It shows your Apps Script address and secret code.</li><li>Copy each one and paste it below.</li><li>Tap Connect. Your family is already waiting.</li></ol>' +
       '<p class="small" style="margin:14px 0 4px">A connect link from Worship or another JFam phone works in the address box too.</p>' +
       '<input type="url" id="cu" placeholder="Apps Script address (https://script.google.com/...)" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-bottom:8px">' +
       '<input type="text" id="ct" placeholder="Secret code" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-bottom:12px">' +
@@ -104,25 +131,25 @@
     return '<div class="welcome" style="max-width:760px"><h1>Who\'s here?</h1><p>Tap your face.</p><div class="who-grid">' + S.members.map(function (m) {
       var st = S.stats[m.id];
       var sub = m.role === 'parent' ? (m.pin ? '🔒 Parent' : 'Parent') : 'Level ' + st.lv.lvl + ' · ' + st.lv.title;
-      return '<button class="who-tile" style="--c:' + esc(m.color) + '" data-a="pick" data-v="' + esc(m.id) + '"><div class="face">' + esc(m.emoji) + '</div><b>' + esc(m.name) + '</b><span>' + esc(sub) + '</span></button>';
-    }).join('') + '</div>' + (ST.demo ? '<p style="margin-top:22px"><button class="btn alt" data-a="enddemo">Leave the sample family</button></p>' : '') + '</div>';
+      return '<button class="who-tile" style="--c:' + col(m) + '" data-a="pick" data-v="' + esc(m.id) + '"><div class="face">' + esc(m.emoji) + '</div><b>' + esc(m.name) + '</b><span>' + esc(sub) + '</span></button>';
+    }).join('') + '</div>' + (ST.demo ? '<p style="margin-top:22px"><button class="btn alt" data-a="enddemo">Leave the sample family</button></p>' : '') + (ownerMember() ? '<p style="margin-top:22px"><button class="btn alt" data-a="backowner">Back to ' + esc(ownerMember().name) + '</button></p>' : '') + '</div>';
   }
 
   /* ================= kid home ================= */
   function hero(m) {
     var st = S.stats[m.id], lv = st.lv;
-    return '<section class="hero" style="--c:' + esc(m.color) + '"><div class="who"><div class="ring" style="--p:' + lv.pct.toFixed(3) + '"><div class="face" aria-hidden="true">' + esc(m.emoji) + '</div></div>' +
+    return '<section class="hero" style="--c:' + col(m) + '"><div class="who"><div class="ring" style="--p:' + lv.pct.toFixed(3) + '"><div class="face" aria-hidden="true">' + esc(m.emoji) + '</div></div>' +
       '<div class="grow"><div class="lvl">Level ' + lv.lvl + '</div><h2>' + esc(lv.title) + '</h2><div class="xp num">' + (st.xp - lv.from) + ' / ' + (lv.to - lv.from) + ' XP to level ' + (lv.lvl + 1) + '</div></div></div>' +
       '<div class="stats"><div class="stat"><b class="num">🪙 ' + st.coins + '</b><span class="num">' + esc(JF.rp(st.rp)) + '</span></div>' +
       '<div class="stat"><b class="num"><span class="flame' + (st.streak ? ' lit' : '') + '">🔥</span> ' + st.streak + '</b><span>' + (st.streak === 1 ? 'day streak' : 'days streak') + (st.best > st.streak ? ' · best ' + st.best : '') + '</span></div></div></section>';
   }
   function questRow(x, m, forParent) {
     var q = x.q, st = x.st, right = '', sub = [];
-    if (q.who === 'any') sub.push('🎯 Bounty: first one wins');
+    if (q.who === 'any') sub.push('🎯 Bounty, first one to do it wins');
     else sub.push(JF.repLabel(q.rep));
-    if (x.rej && x.rej.why && x.rej.why !== 'Undone' && st === 'todo') sub = ['Not yet: ' + x.rej.why];
+    if (x.rej && x.rej.why && x.rej.why !== 'Undone' && st === 'todo') sub = [x.rej.why];
     if (st === 'todo') right = forParent ? '<button class="btn sm ok go" data-a="markdone" data-q="' + esc(q.id) + '" data-m="' + esc(m.id) + '">Mark done</button>' : '<button class="btn go" data-a="done" data-q="' + esc(q.id) + '">Done!</button>';
-    else if (st === 'wait') right = '<span class="tag wait">⏳ Waiting</span>' + (forParent ? '' : '<button class="iconbtn" data-a="undo" data-e="' + esc(x.ev.id) + '" aria-label="Undo" style="margin-left:6px;width:40px;height:40px;font-size:16px">↩︎</button>');
+    else if (st === 'wait') right = '<span class="tag wait">⏳ Waiting</span>' + (forParent ? '' : '<button class="iconbtn undo" data-a="undo" data-e="' + esc(x.ev.id) + '" aria-label="Undo">↩︎</button>');
     else if (st === 'ok') right = '<span class="tag ok">✓ +' + esc(x.ev.d.c) + '</span>';
     else if (st === 'taken') { right = '<span class="tag">' + av(S.byId[x.taken.d.m], 'sm') + '</span>'; sub = ['Taken by ' + name(x.taken.d.m)]; }
     return '<div class="quest ' + st + '" id="q-' + esc(q.id) + '"><div class="em" aria-hidden="true">' + esc(q.emoji || '⭐') + '</div><div class="grow"><div class="t">' + esc(q.title) + '</div><div class="s">' + coin(q.c) + ' &nbsp;' + esc(sub.join(' · ')) + '</div></div>' + right + '</div>';
@@ -132,7 +159,7 @@
     if (!list.length) return '<div class="card"><div class="empty"><span class="big">🌤️</span>No quests today. Enjoy your day!</div></div>';
     var out = '', part = '';
     list.forEach(function (x) {
-      var p = x.q.part || 'day';
+      var p = JF.part(x.q.part);
       if (p !== part) { part = p; out += '<div class="part ' + p + '">' + PARTS[p][0] + ' ' + PARTS[p][1] + '</div>'; }
       out += questRow(x, m, forParent);
     });
@@ -196,7 +223,7 @@
       var c = 0; fresh.forEach(function (e) { c += Number(e.d.c) || 0; });
       queue.push(['🪙', '+' + c + ' coins!', fresh.length === 1 ? '"' + fresh[0].d.title + '" was approved.' : fresh.length + ' quests were approved.']);
     }
-    if (sb) queue.push(['🔥', sb.n + '-day streak!', 'Streak bonus: +' + sb.c + ' coins.']);
+    if (sb) queue.push(['🔥', sb.n + '-day streak!', 'You earned ' + sb.c + ' bonus coins for keeping it going.']);
     if (lvlUp) queue.push([m.emoji, 'Level ' + st.lv.lvl + '!', 'You are now a ' + st.lv.title + '.']);
     (function next() { var x = queue.shift(); if (x) U.celebrate(x[0], x[1], x[2], next); })();
   }
@@ -221,6 +248,7 @@
     var bd = JF.nextBirthdays(S, S.today).filter(function (b) { return b.inDays <= 21; }).map(function (b) {
       return '<div class="banner info"><span class="grow">🎂 ' + esc(b.m.name) + ' turns ' + b.age + (b.inDays === 0 ? ' today!' : b.inDays === 1 ? ' tomorrow.' : ' in ' + b.inDays + ' days.') + '</span></div>';
     }).join('');
+    if (!ST.demo && !S.parents.some(function (p) { return p.pin; })) bd = '<div class="banner info"><span class="grow">No parent PIN is set yet. Open Family, tap your name and choose Set a PIN, so only parents can approve quests.</span></div>' + bd;
     var shopN = S.items.filter(function (i) { return i.list === 'shop' && !i.done; }).length;
     var todoN = S.items.filter(function (i) { return i.list === 'todo' && !i.done; }).length;
     var lists = '<div class="card"><button class="setrow" data-a="golist" data-v="shop"><span class="ic">🛒</span><span class="grow">Shopping list</span><b class="num">' + shopN + '</b><span class="go">›</span></button><button class="setrow" data-a="golist" data-v="todo"><span class="ic">✅</span><span class="grow">Family to-dos</span><b class="num">' + todoN + '</b><span class="go">›</span></button><button class="setrow" data-a="quests"><span class="ic">🗺️</span><span class="grow">Quests and coin values</span><span class="go">›</span></button></div>';
@@ -234,10 +262,10 @@
     var k = S.byId[id], st = S.stats[id];
     var hist = [];
     S.dones.forEach(function (e) { if (e.d.m === id) hist.push({ ts: e.ts, t: (e.d.emoji || '') + ' ' + e.d.title, c: e.st === 'ok' ? '+' + e.d.c : e.st === 'wait' ? 'waiting' : 'not yet' }); });
-    S.bonuses.forEach(function (e) { if (e.d.m === id) hist.push({ ts: e.ts, t: (e.d.c > 0 ? '⭐ Bonus' : '➖ Taken back') + (e.d.why ? ': ' + e.d.why : ''), c: (e.d.c > 0 ? '+' : '') + e.d.c }); });
+    S.bonuses.forEach(function (e) { if (e.d.m === id) hist.push({ ts: e.ts, t: (e.d.c > 0 ? '⭐ Bonus' : '➖ Taken back') + (e.d.why ? ' for ' + e.d.why : ''), c: (e.d.c > 0 ? '+' : '') + e.d.c }); });
     S.buys.forEach(function (e) { if (e.d.m === id) hist.push({ ts: e.ts, t: (e.d.emoji || '🎁') + ' Bought ' + e.d.title, c: e.st === 'refunded' ? 'refunded' : '-' + e.d.c }); });
     S.cash.forEach(function (e) { if (e.d.m === id) hist.push({ ts: e.ts, t: '💵 Paid out ' + JF.rp(e.d.rp), c: '-' + e.d.c }); });
-    st.hits.forEach(function (h) { hist.push({ ts: JF.parseDay(h.day).getTime() + 86399000, t: '🔥 ' + h.n + '-day streak bonus', c: '+' + h.c }); });
+    st.hits.forEach(function (h) { hist.push({ ts: JF.dayEndTs(h.day), t: '🔥 ' + h.n + '-day streak bonus', c: '+' + h.c }); });
     hist.sort(function (a, b) { return b.ts - a.ts; });
     var body = '<div class="row" style="margin-bottom:6px">' + av(k, 'lg') + '<div class="grow"><b style="font-size:19px">Level ' + st.lv.lvl + ' ' + esc(st.lv.title) + '</b><div class="mute small num">🪙 ' + st.coins + ' coins = ' + esc(JF.rp(st.rp)) + ' · 🔥 ' + st.streak + ' days · ' + st.done + ' quests done</div><div class="mute small num">Paid out so far: ' + esc(JF.rp(st.paidRp)) + '</div></div></div>' +
       '<div class="foot" style="margin-top:12px"><button class="btn alt" data-x="bonus">⭐ Bonus</button><button class="btn alt" data-x="pay">💵 Pay out</button></div>' +
@@ -254,12 +282,14 @@
     U.$('[data-x="save"]', v).onclick = function () {
       var n = Number(U.val(v, 'amt')) || Number(U.readChips(v, 'amt')[0]) || 0;
       if (!n) { U.toast('Pick an amount first.', true); return; }
+      var have = JF.build(ST.log).stats[id].coins;
+      if (n < 0 && have + n < 0) { U.toast(name(id) + ' only has ' + have + ' coins, so ' + (-n) + ' cannot be taken back.', true); return; }
       ST.add('bonus', { m: id, c: n, why: U.val(v, 'why') });
       U.closeSheet(); U.toast((n > 0 ? '+' : '') + n + ' coins for ' + name(id)); U.chime();
     };
   }
   function paySheet(id) {
-    var st = S.stats[id];
+    var st = JF.build(ST.log).stats[id];
     if (st.coins <= 0) { U.toast(name(id) + ' has no coins to pay out yet.', true); return; }
     var v = U.sheet('Pay out to ' + name(id), '<p class="mute" style="font-weight:650;margin-top:0">Give the money in real life, then record it here. ' + esc(name(id)) + ' has ' + st.coins + ' coins (' + esc(JF.rp(st.rp)) + ').</p><label class="f">Coins to pay out</label><input type="number" name="c" inputmode="numeric" value="' + st.coins + '"><p class="small mute" id="rpv" style="font-weight:700"></p><div class="foot"><button class="btn" data-x="save">Record payout</button></div>');
     var inp = U.$('[name="c"]', v), out = U.$('#rpv', v);
@@ -268,7 +298,8 @@
     U.$('[data-x="save"]', v).onclick = function () {
       var c = Math.floor(Number(inp.value) || 0);
       if (c <= 0) { U.toast('Type how many coins.', true); return; }
-      if (c > st.coins) { U.toast(name(id) + ' only has ' + st.coins + ' coins.', true); return; }
+      var have = JF.build(ST.log).stats[id].coins; // look again right before saving
+      if (c > have) { U.toast(name(id) + ' only has ' + have + ' coins now.', true); return; }
       ST.add('cash', { m: id, c: c, rp: c * S.coinRp });
       U.closeSheet(); U.toast('Recorded ' + JF.rp(c * S.coinRp) + ' paid to ' + name(id));
     };
@@ -288,7 +319,7 @@
     var ev = it.ev, who = String(ev.who || '').split(',').filter(Boolean).map(function (id) { return S.byId[id]; }).filter(Boolean);
     return '<button class="ag" data-a="editev" data-v="' + esc(ev.id) + '" data-d="' + esc(it.day) + '"><div class="tm">' + (ev.time ? esc(ev.time) + (ev.end ? '<small>' + esc(ev.end) + '</small>' : '') : '<small>All day</small>') + '</div><div class="em" aria-hidden="true">' + esc(ev.emoji || '📅') + '</div><div class="grow"><div class="t">' + esc(ev.title) + '</div>' +
       (ev.place || ev.note ? '<div class="mute small" style="font-weight:600">' + esc([ev.place, ev.note].filter(Boolean).join(' · ')) + '</div>' : '') +
-      (who.length ? '<div class="dots">' + who.map(function (m) { return '<i style="--c:' + esc(m.color) + '" title="' + esc(m.name) + '"></i>'; }).join('') + '<span class="mute small" style="font-weight:700;margin-left:2px">' + esc(who.length === S.members.length ? 'Everyone' : who.map(function (m) { return m.name; }).join(', ')) + '</span></div>' : '') + '</div></button>';
+      (who.length ? '<div class="dots">' + who.map(function (m) { return '<i style="--c:' + col(m) + '" title="' + esc(m.name) + '"></i>'; }).join('') + '<span class="mute small" style="font-weight:700;margin-left:2px">' + esc(who.length === S.members.length ? 'Everyone' : who.map(function (m) { return m.name; }).join(', ')) + '</span></div>' : '') + '</div></button>';
   }
   function agendaView() {
     var filt = '<div class="chips" style="margin-bottom:6px">' + [['', '👨‍👩‍👧‍👦 Everyone']].concat(S.members.map(function (m) { return [m.id, esc(m.emoji) + ' ' + esc(m.name)]; })).map(function (o) {
@@ -303,7 +334,7 @@
     days.forEach(function (d, i) {
       var items = d.items.filter(function (it) { return mine(it) && !(it.ev && it.ev.rep === 'daily'); });
       if (!items.length && i > 1) return;
-      out += '<div class="dayhead' + (i === 0 ? ' today' : '') + '"><b>' + esc(dayLabel(d.day)) + '</b>' + (i < 2 ? '<span class="mute small">' + esc(JF.parseDay(d.day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })) + '</span>' : '') + '</div>' +
+      out += '<div class="dayhead' + (i === 0 ? ' today' : '') + '"><b>' + esc(dayLabel(d.day)) + '</b>' + (i < 2 ? '<span class="mute small">' + esc(fmtDay(d.day, { weekday: 'long', day: 'numeric', month: 'long' })) + '</span>' : '') + '</div>' +
         (items.length ? items.map(agItem).join('') : '<div class="mute small" style="padding:4px 6px 8px;font-weight:650">Nothing planned.</div>');
     });
     return '<div style="margin-bottom:10px">' + filt + '</div><button class="btn wide" data-a="addev" style="margin-bottom:6px">＋ Add to the agenda</button>' + out +
@@ -400,7 +431,7 @@
         '<div class="card"><div class="row"><span style="font-size:28px">🪙</span><div class="grow"><b>1 coin = ' + esc(JF.rp(S.coinRp)) + '</b><div class="mute small">Change it in Family, Settings.</div></div></div></div></div></div>';
     }
     var st = S.stats[m.id];
-    var wallet = '<div class="hero" style="--c:' + esc(m.color) + '"><div class="wallet"><div style="font-size:46px">👛</div><div class="grow"><div class="lvl">My wallet</div><div class="big num">🪙 ' + st.coins + '</div><div class="xp num">' + esc(JF.rp(st.rp)) + '</div></div></div></div>';
+    var wallet = '<div class="hero" style="--c:' + col(m) + '"><div class="wallet"><div style="font-size:46px">👛</div><div class="grow"><div class="lvl">My wallet</div><div class="big num">🪙 ' + st.coins + '</div><div class="xp num">' + esc(JF.rp(st.rp)) + '</div></div></div></div>';
     var prizes = S.rewards.filter(function (r) { return r.on !== 0; }).map(function (r) {
       var can = st.coins >= r.c;
       return '<div class="prize' + (can ? '' : ' locked') + '"><div class="em">' + esc(r.emoji || '🎁') + '</div><div class="t">' + esc(r.title) + '</div>' + coin(r.c) +
@@ -450,10 +481,10 @@
     var par = isParent();
     var verse = S.set.verse ? '<div class="verse"' + (par ? ' data-a="verse" role="button" tabindex="0"' : '') + '><div class="small" style="font-weight:800;opacity:.75;margin-bottom:8px">Verse of the week</div><q>' + esc(S.set.verse) + '</q><div class="ref">' + esc(S.set.verseRef || '') + '</div></div>' : (par ? '<button class="card" style="width:100%" data-a="verse">＋ Add a verse of the week</button>' : '');
     var pr = S.prayers.filter(function (p) { return !p.ans; }), ans = S.prayers.filter(function (p) { return p.ans; }).slice(0, 5);
-    function prow(p) { var who = S.byId[p.by]; return '<div class="prayer' + (p.ans ? ' ans' : '') + '">' + (who ? av(who, 'sm') : '<span class="av sm">🙏</span>') + '<div class="grow"><div class="txt">' + esc(p.text) + '</div>' + (p.ans ? '<div class="amen">🙌 Answered</div>' : '') + '</div>' + (p.ans ? '' : '<button class="btn sm alt" data-a="answered" data-v="' + esc(p.id) + '">🙌</button>') + '</div>'; }
+    function prow(p) { var who = S.byId[p.by]; return '<div class="prayer' + (p.ans ? ' ans' : '') + '">' + (who ? av(who, 'sm') : '<span class="av sm">🙏</span>') + '<div class="grow"><div class="txt">' + esc(p.text) + '</div>' + (p.ans ? '<div class="amen">🙌 Answered</div>' : '') + '</div>' + (p.ans ? '' : '<button class="btn sm alt" data-a="answered" data-v="' + esc(p.id) + '" aria-label="Mark as answered">🙌</button>') + '</div>'; }
     var prayer = '<div class="sec"><h2>Prayer wall</h2><button class="link" data-a="addpray">Add</button></div><div class="card">' + (pr.length ? pr.map(prow).join('') : '<div class="empty">Add something to pray for together.</div>') + (ans.length ? '<div class="small mute" style="font-weight:800;margin:12px 0 2px">Answered</div>' + ans.map(prow).join('') : '') + '</div>';
     var bdays = '<div class="sec"><h2>Birthdays</h2></div><div class="card">' + JF.nextBirthdays(S, S.today).map(function (b) {
-      return '<div class="li">' + av(b.m) + '<div class="grow"><div class="txt">' + esc(b.m.name) + ' turns ' + b.age + '</div><div class="mute small">' + esc(JF.parseDay(b.day).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })) + '</div></div><b class="num">' + (b.inDays === 0 ? 'Today! 🎉' : b.inDays + ' days') + '</b></div>';
+      return '<div class="li">' + av(b.m) + '<div class="grow"><div class="txt">' + esc(b.m.name) + ' turns ' + b.age + '</div><div class="mute small">' + esc(fmtDay(b.day, { day: 'numeric', month: 'long' })) + '</div></div><b class="num">' + (b.inDays === 0 ? 'Today! 🎉' : b.inDays + ' days') + '</b></div>';
     }).join('') + '</div>';
     var people = '<div class="sec"><h2>Our family</h2>' + (par ? '<button class="link" data-a="addmember">Add</button>' : '') + '</div><div class="card">' + S.members.map(function (m) {
       return '<button class="setrow"' + (par || m.id === ST.me ? ' data-a="member" data-v="' + esc(m.id) + '"' : '') + '>' + av(m) + '<span class="grow">' + esc(m.name) + '<div class="mute small">' + (m.role === 'parent' ? 'Parent' + (m.pin ? ' · PIN on' : ' · no PIN yet') : 'Level ' + S.stats[m.id].lv.lvl + ' ' + esc(S.stats[m.id].lv.title)) + '</div></span>' + (par || m.id === ST.me ? '<span class="go">›</span>' : '') + '</button>';
@@ -462,20 +493,21 @@
       '<button class="setrow" data-a="quests"><span class="ic">🗺️</span><span class="grow">Quests</span><span class="mute small">' + S.quests.length + '</span><span class="go">›</span></button>' +
       '<button class="setrow" data-a="fgoal"><span class="ic">🍿</span><span class="grow">Family team goal</span><span class="go">›</span></button>' +
       '<button class="setrow" data-a="coinval"><span class="ic">🪙</span><span class="grow">Coin value</span><span class="mute small num">' + esc(JF.rp(S.coinRp)) + '</span><span class="go">›</span></button>' +
-      '<button class="setrow" data-a="link"><span class="ic">📲</span><span class="grow">Add another phone or iPad</span><span class="go">›</span></button>' +
+      '<button class="setrow" data-a="link"><span class="ic">📲</span><span class="grow">Share a setup link</span><span class="go">›</span></button>' +
+      '<button class="setrow" data-a="setowner"><span class="ic">📱</span><span class="grow">Set this phone up for…</span><span class="mute small">' + esc(ownerMember() ? ownerMember().name : 'Nobody') + '</span><span class="go">›</span></button>' +
       '<button class="setrow" data-a="lock"><span class="ic">🔒</span><span class="grow">Lock parent mode now</span><span class="go">›</span></button></div>' : '';
     var dev = '<div class="sec"><h2>This device</h2></div><div class="card">' +
       '<button class="setrow" data-a="sound"><span class="ic">' + (U.soundOn() ? '🔊' : '🔈') + '</span><span class="grow">Sounds</span><span class="mute small">' + (U.soundOn() ? 'On' : 'Off') + '</span></button>' +
       '<button class="setrow" data-a="syncinfo"><span class="ic">☁️</span><span class="grow">Sync and connection</span><span class="go">›</span></button>' +
       '<button class="setrow" data-a="who"><span class="ic">⇄</span><span class="grow">Switch person</span><span class="go">›</span></button></div>';
-    return '<div class="grid2"><div>' + verse + prayer + bdays + '</div><div>' + people + tools + dev + '<p class="mute small" style="text-align:center;font-weight:650">JFam keeps everything in your own Google Sheet.</p></div></div>';
+    return '<div class="grid2"><div>' + verse + prayer + bdays + '</div><div>' + people + tools + dev + '<p class="mute small" style="text-align:center;font-weight:650">JFam keeps your family\'s things safe and in one place.</p></div></div>';
   }
   function memberSheet(m) {
     var isNew = !m; m = m || { role: 'kid', emoji: '🐻', color: COLORS[S.members.length % COLORS.length] };
     var par = isParent();
     var v = U.sheet(isNew ? 'Add family member' : m.name, '<label class="f">Name</label><input type="text" name="name" value="' + esc(m.name || '') + '"' + (isNew ? ' autofocus' : '') + '>' +
       '<label class="f">Face</label>' + U.emojis('emoji', MEMBER_EMO, m.emoji) +
-      '<label class="f">Color</label><div class="chips" data-group="color">' + COLORS.map(function (c) { return '<button type="button" data-chip="' + c + '" class="chip' + (c === m.color ? ' on' : '') + '" style="width:44px;padding:0;background:' + c + '" aria-label="Color ' + c + '"></button>'; }).join('') + '</div>' +
+      '<label class="f">Color</label><div class="chips" data-group="color">' + COLORS.map(function (c) { return '<button type="button" data-chip="' + c + '" class="chip' + (c === m.color ? ' on' : '') + '" style="width:44px;padding:0;background:' + c + '" aria-label="' + esc(COLORNAME[c] || 'This color') + '"></button>'; }).join('') + '</div>' +
       (par ? '<label class="f">Role</label>' + U.chips('role', [['parent', 'Parent'], ['kid', 'Child']], m.role) + '<label class="f">Birthday</label><input type="date" name="bday" value="' + esc(m.bday || '') + '">' : '') +
       (par && m.role === 'parent' && !isNew ? '<button class="btn alt wide" data-x="pin" style="margin-top:16px">' + (m.pin ? 'Change PIN' : 'Set a PIN') + '</button>' : '') +
       '<div class="foot">' + (par && !isNew && m.id !== ST.me ? '<button class="btn no" data-x="del">Remove</button>' : '') + '<button class="btn" data-x="save">Save</button></div>');
@@ -490,7 +522,7 @@
   }
   function questsSheet() {
     var groups = { morning: [], day: [], evening: [] };
-    S.quests.forEach(function (q) { (groups[q.part] || groups.day).push(q); });
+    S.quests.forEach(function (q) { groups[JF.part(q.part)].push(q); });
     var body = '<p class="mute" style="font-weight:650;margin-top:0">Tap a quest to change it. 1 coin = ' + esc(JF.rp(S.coinRp)) + '.</p><button class="btn wide" data-x="add">＋ New quest</button>';
     ['morning', 'day', 'evening'].forEach(function (p) {
       if (!groups[p].length) return;
@@ -568,52 +600,96 @@
   }
   function syncSheet() {
     var st = ST.sync, n = ST.pendingCount();
-    var status = ST.demo ? 'You are looking at a sample family. Nothing is saved to a Sheet.' : !ST.conn ? 'Not connected. Everything is kept on this device only.' :
+    var status = ST.demo ? 'This is a sample family. Nothing you do here is kept.' : !ST.conn ? 'Not connected. Everything is kept on this device only.' :
       st.state === 'err' ? st.msg : st.state === 'busy' ? 'Syncing now…' : st.at ? 'Last synced at ' + clock(st.at) + (n ? '. ' + n + ' change' + (n > 1 ? 's' : '') + ' waiting to sync.' : '. Everything is saved in your Sheet.') : 'Connecting…';
     var v = U.sheet('Sync', '<div class="card flat" style="font-weight:650">' + esc(status) + '</div>' +
       (ST.conn ? '<button class="btn wide" data-x="now">Sync now</button>' : '') +
       '<label class="f">Apps Script address (same as HQ)</label><input type="url" name="u" value="' + esc(ST.conn ? ST.conn.url : '') + '" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/...">' +
       '<label class="f">Secret code</label><input type="text" name="t" value="' + esc(ST.conn ? ST.conn.token : '') + '" autocomplete="off" autocapitalize="off" spellcheck="false">' +
       '<div class="foot">' + (ST.conn ? '<button class="btn no" data-x="off">Disconnect</button>' : '') + '<button class="btn alt" data-x="save">' + (ST.conn ? 'Save' : 'Connect') + '</button></div>' +
-      '<p class="small mute" style="font-weight:600">Everything lives in the "jflog" tab of your HQ Data sheet. Rows are only ever added, never changed or removed, so the whole history stays.</p>');
+      '<p class="small mute" style="font-weight:600">Everything lives in the "jflog" tab of your HQ Data sheet. Nothing is ever changed or removed there, so the whole history stays.</p>');
     var now = U.$('[data-x="now"]', v); if (now) now.onclick = function () { U.closeSheet(); ST.syncNow(); };
     U.$('[data-x="save"]', v).onclick = function () { doConnect(U.val(v, 'u'), U.val(v, 't')); };
     var off = U.$('[data-x="off"]', v); if (off) off.onclick = function () { if (confirm('Disconnect this device from your Sheet? Your family data stays safe in the Sheet.')) { U.closeSheet(); ST.disconnect(); } };
   }
   function doConnect(u, t) {
+    var me0 = '';
     var lk = /[#&]connect=([^&\s]+)/.exec(u || '');
     if (lk) {
-      try { var j = JSON.parse(atob(decodeURIComponent(lk[1]))); u = j.url || ''; t = j.token || ''; }
+      try { var j = JSON.parse(atob(decodeURIComponent(lk[1]))); u = j.url || ''; t = j.token || ''; me0 = j.me ? String(j.me) : ''; }
       catch (e) { U.toast('That connect link is damaged. Paste the address and code from HQ instead.', true); return; }
     }
     if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)) { U.toast('That does not look like an Apps Script address. It starts with https://script.google.com/', true); return; }
     if (!t) { U.toast('Type the secret code too.', true); return; }
-    U.closeSheet(); ST.setConn(u, t); ST.syncNow().then(function () { if (ST.sync.state === 'ok') U.toast('Connected to your Sheet'); });
+    U.closeSheet(); ST.applyConn({ url: u, token: t, me: me0 }); ST.syncNow().then(function () { if (ST.sync.state === 'ok') U.toast('Connected to your Sheet'); });
+  }
+  function closedSheet() {
+    U.sheet('Parent area is closed', '<p style="font-weight:650;margin-top:0">A parent needs to set a PIN on their own phone first. On that phone, open Family, tap your name, then tap Set a PIN.</p><div class="foot"><button class="btn" data-close>OK</button></div>');
+  }
+  // Asks for a parent PIN (any parent who has one), then carries on.
+  function parentGate(after) {
+    var ps = S.parents.filter(function (p) { return p.pin; });
+    if (!ps.length) { closedSheet(); return; }
+    if (ps.length === 1) { pinSheet(ps[0], 'check', after); return; }
+    var v = U.sheet('Which parent?', '<div class="card" style="padding:6px 14px">' + ps.map(function (p) {
+      return '<button class="setrow" data-p="' + esc(p.id) + '">' + av(p) + '<span class="grow">' + esc(p.name) + '</span><span class="go">›</span></button>';
+    }).join('') + '</div>');
+    v.addEventListener('click', function (e) { var b = e.target.closest('[data-p]'); if (b) pinSheet(S.byId[b.getAttribute('data-p')], 'check', after); });
+  }
+  function ownerSheet() {
+    var cur = ST.owner && S.byId[ST.owner] ? ST.owner : '';
+    var v = U.sheet('Set this phone up for…', '<p class="mute" style="font-weight:650;margin-top:0">This phone opens straight to that person. To switch to someone else on a child\'s phone, a parent PIN is needed.</p>' +
+      U.chips('who', [['', 'Nobody, show the faces']].concat(S.members.map(function (m) { return [m.id, esc(m.emoji) + ' ' + esc(m.name)]; })), cur) +
+      '<div class="foot"><button class="btn" data-x="save">Save</button></div>');
+    U.$('[data-x="save"]', v).onclick = function () {
+      var id = U.readChips(v, 'who')[0] || '', m = S.byId[id];
+      if (m && m.role === 'kid' && !S.parents.some(function (p) { return p.pin; })) { U.toast('Set a parent PIN first (Family, tap your name, Set a PIN). Otherwise nobody could get back into parent mode on a child\'s phone.', true); return; }
+      ST.setOwner(id); U.closeSheet(); U.toast(m ? 'This phone is now ' + m.name + '\'s' : 'This phone shows the faces again');
+    };
   }
   function linkSheet() {
-    var link = ST.connLink();
-    if (!link) { U.toast('Connect this device to your Sheet first.', true); return; }
-    var v = U.sheet('Add another phone or iPad', '<p style="font-weight:650;margin-top:0">Send this link to your family\'s own phone or iPad (AirDrop or WhatsApp to yourself). Open it there in Safari, then tap Share, then Add to Home Screen.</p>' +
-      '<div class="banner"><span class="grow">Anyone with this link can open your Sheet, the same as HQ. Only send it to your own family\'s devices.</span></div>' +
-      '<div class="foot">' + (navigator.share ? '<button class="btn" data-x="share">Share link</button>' : '') + '<button class="btn alt" data-x="copy">Copy link</button></div>');
-    var s = U.$('[data-x="share"]', v); if (s) s.onclick = function () { navigator.share({ title: 'JFam', url: link }).catch(function () {}); };
+    if (!ST.conn) { U.toast('Connect this device first, then you can share a setup link.', true); return; }
+    var cur = '';
+    var v = U.sheet('Share a setup link', '<p style="font-weight:650;margin-top:0">Pick who the other phone or iPad is for. Send them the link (AirDrop or WhatsApp), open it in Safari, then tap Share, then Add to Home Screen.</p>' +
+      U.chips('who', [['', 'Nobody, show the faces']].concat(S.members.map(function (m) { return [m.id, esc(m.emoji) + ' ' + esc(m.name)]; })), '') +
+      '<label class="f">Link</label><textarea name="lnk" readonly rows="3" style="font-size:13px" aria-label="Setup link">' + esc(ST.connLink('')) + '</textarea>' +
+      '<div class="banner" style="margin-top:12px"><span class="grow">Anyone with this link can open your family\'s Sheet, the same as HQ. Only send it to your own family\'s devices.</span></div>' +
+      '<div class="foot">' + (navigator.share ? '<button class="btn" data-x="share">Share link</button>' : '') + '<button class="btn alt" data-x="copy">Copy link</button></div>', {
+      onChip: function (g, val, root) { cur = val; U.$('[name="lnk"]', root).value = ST.connLink(val); }
+    });
+    var s = U.$('[data-x="share"]', v); if (s) s.onclick = function () { navigator.share({ title: 'JFam', url: ST.connLink(cur) }).catch(function () {}); };
     U.$('[data-x="copy"]', v).onclick = function () {
-      if (navigator.clipboard) navigator.clipboard.writeText(link).then(function () { U.toast('Link copied'); }, function () { U.toast('Could not copy. Use Share instead.', true); });
-      else U.toast('Copying is not available here. Use Share instead.', true);
+      var link = ST.connLink(cur);
+      if (navigator.clipboard) navigator.clipboard.writeText(link).then(function () { U.toast('Link copied'); }, function () { U.toast('Could not copy. Select the link and copy it, or use Share.', true); });
+      else { var t = U.$('[name="lnk"]', v); t.focus(); t.select(); U.toast('Copying is not available here. The link is selected, so copy it by hand.', true); }
     };
   }
 
   /* ================= actions ================= */
   var A = {
     tab: function (d) { V.tab = d.v; window.scrollTo(0, 0); render(); },
-    who: function () { ST.setMe(''); },
-    pick: function (d) {
-      var m = S.byId[d.v]; if (!m) return;
-      if (m.role === 'parent' && m.pin && !ST.unlocked(m.id)) { pinSheet(m, 'check', function () { V.tab = 'home'; ST.setMe(m.id); }); return; }
-      V.tab = 'home'; ST.setMe(m.id);
-      if (m.role === 'parent' && !m.pin && !ST.demo) setTimeout(function () { pinSheet(m, 'set'); }, 300);
+    who: function () {
+      function go() { ST.lock(); V.pick = true; ST.setMe(''); }
+      // On a child's phone, leaving that child needs a parent PIN. A parent who is already unlocked can go on.
+      if (kidOwned() && !(isParent() && ST.unlocked(me().id))) { parentGate(go); return; }
+      go();
     },
-    lock: function () { ST.lock(); ST.setMe(''); U.toast('Parent mode locked'); },
+    backowner: function () { var o = ownerMember(); if (!o) return; V.pick = false; V.tab = 'home'; ST.setMe(o.id); },
+    pick: function (d) {
+      var m = S.byId[d.v], o = ownerMember(); if (!m) return;
+      function go() { V.tab = 'home'; V.pick = false; ST.setMe(m.id); }
+      if (m.role === 'parent') {
+        if (o && o.id === m.id) { go(); return; } // a parent's own phone never asks
+        if (kidOwned() && !m.pin) { closedSheet(); return; }
+        if (m.pin && !ST.unlocked(m.id)) { pinSheet(m, 'check', go); return; }
+        go();
+        if (!m.pin && !ST.demo && !kidOwned()) setTimeout(function () { pinSheet(m, 'set'); }, 300);
+        return;
+      }
+      go();
+    },
+    lock: function () { ST.lock(); V.pick = false; ST.setMe(''); U.toast('Parent mode locked'); },
+    setowner: function () { ownerSheet(); },
     done: function (d, el) {
       markDone(d.q, ST.me, false); U.chime();
       var r = el.getBoundingClientRect(); U.confetti(40);
@@ -635,10 +711,16 @@
     kid: function (d) { kidSheet(d.v); },
     buy: function (d) {
       var r = S.recs.reward[d.v], st = S.stats[ST.me]; if (!r) return;
-      var v = U.sheet('Get this reward?', '<div style="text-align:center"><div style="font-size:64px">' + esc(r.emoji || '🎁') + '</div><h2>' + esc(r.title) + '</h2><p class="mute" style="font-weight:700">Costs ' + r.c + ' coins. You will have ' + (st.coins - r.c) + ' left.</p></div><div class="foot"><button class="btn alt" data-close>Not now</button><button class="btn" data-x="yes">Yes, get it</button></div>');
+      var cost = Number(r.c) || 0;
+      var v = U.sheet('Get this reward?', '<div style="text-align:center"><div style="font-size:64px">' + esc(r.emoji || '🎁') + '</div><h2>' + esc(r.title) + '</h2><p class="mute" style="font-weight:700">Costs ' + cost + ' coins. You will have ' + (st.coins - cost) + ' left.</p></div><div class="foot"><button class="btn alt" data-close>Not now</button><button class="btn" data-x="yes">Yes, get it</button></div>');
       U.$('[data-x="yes"]', v).onclick = function () {
-        if (S.stats[ST.me].coins < r.c) { U.toast('Not enough coins yet.', true); return; }
-        ST.add('buy', { r: r.id, m: ST.me, c: r.c, title: r.title, emoji: r.emoji || '🎁' }); U.closeSheet(); U.celebrate(r.emoji || '🎁', 'It\'s yours!', 'A parent will give it to you soon.');
+        // Look again right before saving: a sync may have changed the price or the coins since this sheet opened.
+        var F = JF.build(ST.log), fr = F.recs.reward[r.id], mine = F.stats[ST.me];
+        if (!fr || fr.del) { U.closeSheet(); U.toast('This reward is not in the shop any more.', true); return; }
+        var fc = Number(fr.c) || 0;
+        if (fc !== cost) { U.closeSheet(); U.toast('The price changed to ' + fc + ' coins. Have another look.', true); return; }
+        if (!mine || mine.coins < fc) { U.toast('You need ' + (fc - (mine ? mine.coins : 0)) + ' more coins for this.', true); return; }
+        ST.add('buy', { r: r.id, m: ST.me, c: fc, title: fr.title, emoji: fr.emoji || '🎁' }); U.closeSheet(); U.celebrate(fr.emoji || '🎁', 'It\'s yours!', 'A parent will give it to you soon.');
       };
     },
     goal: function (d) { goalSheet(d.m); },
@@ -652,6 +734,7 @@
     golist: function (d) { V.list = d.v; V.tab = 'lists'; window.scrollTo(0, 0); render(); },
     additem: function () {
       var inp = U.$('#newitem'), t = inp && inp.value.trim(); if (!t) { if (inp) inp.focus(); return; }
+      inp.value = ''; // the screen redraws and keeps what is typed, so clear the box first
       ST.rec('item', { id: JF.uid('i'), list: V.list, text: t, done: 0, by: ST.me });
       setTimeout(function () { var i = U.$('#newitem'); if (i) i.focus(); }, 30);
     },
@@ -694,7 +777,7 @@
     syncinfo: function () { syncSheet(); },
     syncnow: function () { ST.syncNow(); },
     hidenote: function () { V.hashNote = ''; render(); },
-    badge: function (d) { var b = JF.BADGES.filter(function (x) { return x.id === d.v; })[0]; if (b) U.toast(b.e + ' ' + b.t + ': ' + b.h); },
+    badge: function (d) { var b = JF.BADGES.filter(function (x) { return x.id === d.v; })[0]; if (b) U.toast(b.e + ' ' + b.t + '. ' + b.h); },
     connect: function () { doConnect((U.$('#cu').value || '').trim(), (U.$('#ct').value || '').trim()); },
     demo: function () { ST.startDemo(window.JFSeed.demo(JF)); },
     enddemo: function () { ST.endDemo(); },
@@ -722,14 +805,20 @@
 
   /* ================= start ================= */
   ST.load();
+  if (ST.owner && !ST.demo) ST.me = ST.owner; // a phone that belongs to someone opens straight to them
   var h = ST.readHash();
-  if (h === 'ok') {
-    if (U.standalone()) history.replaceState(null, '', location.pathname);
-    else V.hashNote = 'Connected. To keep JFam on this ' + (/iPad/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)) ? 'iPad' : 'phone') + ', tap Share, then Add to Home Screen.';
-  } else if (h) V.hashNote = h;
+  if (h.ok) {
+    if (!U.standalone()) V.hashNote = 'Connected. To keep JFam on this ' + (/iPad/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)) ? 'iPad' : 'phone') + ', tap Share, then Add to Home Screen.';
+  } else if (h.err) V.hashNote = h.err;
+  document.addEventListener('click', function () { ST.touch(); }, true);
   render();
+  if (h.ask) U.confirm('Use a different Sheet?', 'This link points to a different Sheet script than the one this device uses now. Only continue if it came from your own family.', 'Replace it', function () { ST.applyConn(h.ask); ST.syncNow(); U.toast('Connected to the new Sheet'); }, 'Keep what I have');
   if (ST.conn) ST.syncNow();
-  // Roll over to the new day while the app stays open.
-  setInterval(function () { if (S && S.today !== JF.dayOf()) render(); }, 60000);
+  // Roll over to the new day while the app stays open, and close parent mode when it has been idle.
+  setInterval(function () {
+    if (!S) return;
+    var lapsed = me() && isParent() && me().pin && !ST.unlocked(me().id);
+    if (S.today !== JF.dayOf() || lapsed) render();
+  }, 60000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 })();

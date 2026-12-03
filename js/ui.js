@@ -17,11 +17,16 @@
   };
 
   /* bottom sheet */
+  var FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  var ret = null, keyFn = null;
   U.sheet = function (title, body, opts) {
     opts = opts || {};
-    U.closeSheet();
+    var open = U.$('.veil');
+    var from = open ? ret : document.activeElement; // keep the first opener when one sheet replaces another
+    closeNow();
+    ret = from;
     var v = document.createElement('div'); v.className = 'veil';
-    v.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-label="' + U.esc(title) + '"><div class="grab"></div><div class="hd"><h2>' + U.esc(title) + '</h2><button class="iconbtn" data-close aria-label="Close">✕</button></div><div class="bd">' + body + '</div></div>';
+    v.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-label="' + U.esc(title) + '" tabindex="-1"><div class="grab"></div><div class="hd"><h2>' + U.esc(title) + '</h2><button class="iconbtn" data-close aria-label="Close">✕</button></div><div class="bd">' + body + '</div></div>';
     v.addEventListener('click', function (e) {
       if (e.target === v || e.target.closest('[data-close]')) { U.closeSheet(); return; }
       var c = e.target.closest('[data-chip]');
@@ -29,14 +34,43 @@
         var g = c.closest('[data-group]'), multi = g && g.hasAttribute('data-multi');
         if (multi) c.classList.toggle('on');
         else { U.$$('[data-chip]', g).forEach(function (x) { x.classList.toggle('on', x === c); }); }
+        if (g) U.$$('[data-chip]', g).forEach(function (x) { x.setAttribute('aria-pressed', x.classList.contains('on') ? 'true' : 'false'); });
         if (opts.onChip) opts.onChip(g ? g.getAttribute('data-group') : '', c.getAttribute('data-chip'), v);
       }
     });
+    keyFn = function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); U.closeSheet(); return; }
+      if (e.key !== 'Tab') return;
+      var list = U.$$(FOCUSABLE, v).filter(function (x) { return x.offsetParent !== null; });
+      if (!list.length) { e.preventDefault(); return; }
+      var first = list[0], last = list[list.length - 1], a = document.activeElement;
+      if (!v.contains(a)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && (a === first || a === U.$('.sheet', v))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', keyFn);
+    U.$$('[data-chip]', v).forEach(function (x) { x.setAttribute('aria-pressed', x.classList.contains('on') ? 'true' : 'false'); });
     document.body.appendChild(v);
-    var first = U.$('input[autofocus]', v); if (first) setTimeout(function () { first.focus(); }, 250);
+    var sh = U.$('.sheet', v); if (sh) sh.focus({ preventScroll: true });
+    var first = U.$('input[autofocus]', v); if (first) setTimeout(function () { if (document.body.contains(first)) first.focus(); }, 250);
     return v;
   };
-  U.closeSheet = function () { U.$$('.veil').forEach(drop); };
+  function closeNow() {
+    U.$$('.veil').forEach(drop);
+    if (keyFn) { document.removeEventListener('keydown', keyFn); keyFn = null; }
+  }
+  U.closeSheet = function () {
+    var had = !!U.$('.veil');
+    closeNow();
+    if (had && ret && document.body.contains(ret) && ret.focus) { try { ret.focus({ preventScroll: true }); } catch (e) {} }
+    ret = null;
+  };
+  // A small yes/no sheet, used instead of the browser's own confirm box.
+  U.confirm = function (title, text, yes, onYes, no) {
+    var v = U.sheet(title, '<p style="font-weight:650;margin-top:0">' + U.esc(text) + '</p><div class="foot"><button class="btn alt" data-close>' + U.esc(no || 'Not now') + '</button><button class="btn" data-x="yes">' + U.esc(yes || 'Yes') + '</button></div>');
+    U.$('[data-x="yes"]', v).onclick = function () { U.closeSheet(); onYes(); };
+    return v;
+  };
   U.chips = function (group, list, sel, multi) {
     sel = [].concat(sel == null ? [] : sel).map(String);
     return '<div class="chips" data-group="' + group + '"' + (multi ? ' data-multi' : '') + '>' + list.map(function (o) {
@@ -44,9 +78,20 @@
     }).join('') + '</div>';
   };
   U.readChips = function (root, group) { return U.$$('[data-group="' + group + '"] [data-chip].on', root).map(function (b) { return b.getAttribute('data-chip'); }); };
+  // Words for the emoji pickers, so a screen reader says "Pick cat" and not the symbol.
+  var NAMES = {};
+  ('🛏️ bed|🪥 toothbrush|⏰ alarm clock|🎒 school bag|📚 books|✏️ pencil|🧸 teddy bear|🍽️ plate|🧺 laundry|🧹 broom|🪴 plant|🐱 cat|🚿 shower|📖 open book|🙏 praying hands|🌙 moon|🚗 car|🗑️ bin|👟 shoe|🥦 broccoli|🎹 piano|🏃 running|💧 water drop|⭐ star|' +
+    '🎮 game controller|📺 television|🍦 ice cream|🍕 pizza|🎲 dice|🦉 owl|🏊 swimming|🎁 gift|🧁 cupcake|🛝 slide|🎨 paint|🍿 popcorn|🧋 bubble tea|⚽ football|🎟️ ticket|' +
+    '📅 calendar|🚐 van|🏫 school|⛪ church|🎾 tennis|🦷 tooth|🩺 doctor|🎂 birthday cake|✈️ plane|🛒 shopping cart|👵 grandma|🎉 party|📝 note|' +
+    '🦁 lion|🌻 sunflower|🐉 dragon|🦄 unicorn|🐻 bear|🐼 panda|🦊 fox|🐯 tiger|🐨 koala|🐸 frog|🦋 butterfly|🐬 dolphin|🦖 dinosaur|🐧 penguin|🌸 blossom|' +
+    '🧱 brick|🚲 bicycle|🎧 headphones|🛹 skateboard|🏖️ beach|🎳 bowling|🎡 big wheel|⛺ tent|🐷 piggy bank|🏡 house').split('|').forEach(function (x) { var i = x.indexOf(' '); NAMES[x.slice(0, i)] = x.slice(i + 1); });
+  U.emojiName = function (e) { return NAMES[e] || ''; };
   U.emojis = function (group, list, sel) {
     if (sel && list.indexOf(sel) < 0) list = [sel].concat(list);
-    return '<div class="emo" data-group="' + group + '">' + list.map(function (e) { return '<button type="button" data-chip="' + e + '" class="' + (e === sel ? 'on' : '') + '" aria-label="' + e + '">' + e + '</button>'; }).join('') + '</div>';
+    return '<div class="emo" data-group="' + U.esc(group) + '">' + list.map(function (e) {
+      var w = NAMES[e];
+      return '<button type="button" data-chip="' + U.esc(e) + '" class="' + (e === sel ? 'on' : '') + '" aria-label="' + U.esc(w ? 'Pick ' + w : 'Pick this') + '">' + U.esc(e) + '</button>';
+    }).join('') + '</div>';
   };
   U.val = function (root, name) { var el = U.$('[name="' + name + '"]', root); return el ? String(el.value || '').trim() : ''; };
 
@@ -87,7 +132,7 @@
   /* celebration card */
   U.celebrate = function (emoji, title, text, done) {
     var d = document.createElement('div'); d.className = 'cele';
-    d.innerHTML = '<div class="box" role="alertdialog" aria-label="' + U.esc(title) + '"><div class="em">' + emoji + '</div><h2>' + U.esc(title) + '</h2><p class="mute" style="font-weight:650;margin:0 0 18px">' + U.esc(text) + '</p><button class="btn wide">Yay!</button></div>';
+    d.innerHTML = '<div class="box" role="alertdialog" aria-label="' + U.esc(title) + '"><div class="em">' + U.esc(emoji) + '</div><h2>' + U.esc(title) + '</h2><p class="mute" style="font-weight:650;margin:0 0 18px">' + U.esc(text) + '</p><button class="btn wide">Yay!</button></div>';
     d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('button')) { drop(d); if (done) done(); } });
     document.body.appendChild(d); U.confetti(); U.chime('big');
   };
