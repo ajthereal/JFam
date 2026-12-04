@@ -56,9 +56,35 @@
 
   var SP = { on: false, idx: -1, parts: [], timer: null };
   function canSpeak() { return !!(window.speechSynthesis && window.SpeechSynthesisUtterance); }
+  // Picks the best English voice installed on the device (Premium, then Enhanced). Compact voices are left to the iOS default.
+  var VOICE = null;
+  function loadVoice() {
+    try {
+      var list = speechSynthesis.getVoices() || [], best = null, bestScore = 0;
+      list.forEach(function (v) {
+        var lang = String(v.lang || '').replace('_', '-').toLowerCase();
+        if (lang.indexOf('en') !== 0) return;
+        var id = (String(v.voiceURI || '') + ' ' + String(v.name || '')).toLowerCase();
+        var tier = id.indexOf('premium') >= 0 ? 2 : id.indexOf('enhanced') >= 0 ? 1 : 0;
+        if (!tier) return;
+        var score = tier * 10 + (lang === 'en-us' ? 5 : 0);
+        if (score > bestScore) { best = v; bestScore = score; }
+      });
+      VOICE = best;
+    } catch (e) { VOICE = null; }
+  }
+  if (canSpeak()) {
+    loadVoice();
+    try {
+      if (speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', loadVoice);
+      else speechSynthesis.onvoiceschanged = loadVoice;
+    } catch (e) {}
+  }
   function say(text, done) {
     var u = new SpeechSynthesisUtterance(text);
-    u.lang = 'en-US'; u.rate = 0.9; u.pitch = 1;
+    if (!VOICE) loadVoice();
+    if (VOICE) { u.voice = VOICE; u.lang = VOICE.lang; } else { u.lang = 'en-US'; }
+    u.rate = 0.9; u.pitch = 1;
     var fin = false; function end() { if (!fin) { fin = true; if (done) done(); } }
     u.onend = end; u.onerror = end;
     speechSynthesis.speak(u);
