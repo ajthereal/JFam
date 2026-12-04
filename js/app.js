@@ -191,7 +191,7 @@
 
   /* ================= first run ================= */
   function welcomeView() {
-    return '<div class="welcome"><div class="logo" aria-hidden="true">🏡</div><h1>JFam</h1>' +
+    return '<div class="welcome"><div class="logo"><svg viewBox="0 0 160 160" role="img" aria-label="JFam logo"><rect width="160" height="160" rx="40" fill="#FFFFFF"/><path d="M80 14 V44 M69 25 H91" stroke="#1C2433" stroke-width="6" stroke-linecap="round"/><circle cx="104" cy="34" r="13" fill="#FFD66B" opacity=".35"/><circle cx="104" cy="34" r="6.5" fill="#F5B841"/><circle cx="40" cy="80" r="15" fill="#2F6FDB"/><circle cx="70" cy="74" r="15" fill="#E5484D"/><circle cx="100" cy="88" r="11" fill="#12A594"/><circle cx="124" cy="94" r="9" fill="#F5A524"/><path d="M26 110 C52 142 110 144 138 114" fill="none" stroke="#1C2433" stroke-width="10" stroke-linecap="round"/></svg></div><h1>JFam</h1>' +
       '<p>Chores turn into quests, quests turn into pocket money, and the whole family\'s week sits in one place.</p>' +
       '<div class="card"><h3>Connect to your family Sheet</h3><ol class="steps"><li>Open HQ and tap Sync. It shows your Apps Script address and secret code.</li><li>Copy each one and paste it below.</li><li>Tap Connect. Your family is already waiting.</li></ol>' +
       '<p class="small" style="margin:14px 0 4px">A connect link from Worship or another JFam phone works in the address box too.</p>' +
@@ -200,10 +200,10 @@
       '<button class="btn wide" data-a="connect">Connect</button></div>' +
       '<button class="btn alt wide" data-a="demo">Look around with a sample family</button></div>';
   }
-  function loadingView() { return '<div class="welcome"><div class="logo" aria-hidden="true">🏡</div><h2>Opening your family…</h2><p>Reading your Sheet.</p></div>'; }
+  function loadingView() { return '<div class="welcome"><div class="logo"><svg viewBox="0 0 160 160" role="img" aria-label="JFam logo"><rect width="160" height="160" rx="40" fill="#FFFFFF"/><path d="M80 14 V44 M69 25 H91" stroke="#1C2433" stroke-width="6" stroke-linecap="round"/><circle cx="104" cy="34" r="13" fill="#FFD66B" opacity=".35"/><circle cx="104" cy="34" r="6.5" fill="#F5B841"/><circle cx="40" cy="80" r="15" fill="#2F6FDB"/><circle cx="70" cy="74" r="15" fill="#E5484D"/><circle cx="100" cy="88" r="11" fill="#12A594"/><circle cx="124" cy="94" r="9" fill="#F5A524"/><path d="M26 110 C52 142 110 144 138 114" fill="none" stroke="#1C2433" stroke-width="10" stroke-linecap="round"/></svg></div><h2>Opening your family…</h2><p>Reading your Sheet.</p></div>'; }
   function setupView() {
     var rows = [['parent', '🦁'], ['parent', '🌻'], ['kid', '🐉'], ['kid', '🦄']];
-    return '<div class="welcome"><div class="logo" aria-hidden="true">👨‍👩‍👦‍👧</div><h1>Who\'s in your family?</h1><p>Type the names the way you call each other at home. You can change everything later.</p>' +
+    return '<div class="welcome"><div class="logo"><svg viewBox="0 0 160 160" role="img" aria-label="JFam logo"><rect width="160" height="160" rx="40" fill="#FFFFFF"/><path d="M80 14 V44 M69 25 H91" stroke="#1C2433" stroke-width="6" stroke-linecap="round"/><circle cx="104" cy="34" r="13" fill="#FFD66B" opacity=".35"/><circle cx="104" cy="34" r="6.5" fill="#F5B841"/><circle cx="40" cy="80" r="15" fill="#2F6FDB"/><circle cx="70" cy="74" r="15" fill="#E5484D"/><circle cx="100" cy="88" r="11" fill="#12A594"/><circle cx="124" cy="94" r="9" fill="#F5A524"/><path d="M26 110 C52 142 110 144 138 114" fill="none" stroke="#1C2433" stroke-width="10" stroke-linecap="round"/></svg></div><h1>Who\'s in your family?</h1><p>Type the names the way you call each other at home. You can change everything later.</p>' +
       (ST.sync.state === 'err' ? '<div class="banner" role="alert">' + esc(ST.sync.msg) + '</div>' : '') +
       '<div class="card" id="setup">' + rows.map(function (r, i) {
         return '<div class="row" style="margin-bottom:10px"><span class="av" style="--c:' + COLORS[i] + '">' + r[1] + '</span><input type="text" name="n' + i + '" placeholder="' + (r[0] === 'parent' ? 'Parent' : 'Child') + ' name" autocomplete="off"><select name="r' + i + '" style="width:110px"><option value="parent"' + (r[0] === 'parent' ? ' selected' : '') + '>Parent</option><option value="kid"' + (r[0] === 'kid' ? ' selected' : '') + '>Child</option></select></div>';
