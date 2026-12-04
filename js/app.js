@@ -10,7 +10,7 @@
   var QUEST_EMO = ['🛏️', '🪥', '⏰', '🎒', '📚', '✏️', '🧸', '🍽️', '🧺', '🧹', '🪴', '🐱', '🚿', '📖', '🙏', '🌙', '🚗', '🗑️', '👟', '🥦', '🎹', '🏃', '💧', '⭐'];
   var REWARD_EMO = ['🎮', '📺', '🍦', '🍕', '🎲', '🦉', '🏊', '🎁', '🧁', '🛝', '🎨', '📚', '🍿', '🧋', '⚽', '🎟️'];
   var EV_EMO = ['📅', '🚐', '🏫', '⛪', '🏊', '🎾', '🦷', '🩺', '🎂', '✈️', '🍽️', '🎹', '⚽', '🛒', '👵', '🎉', '📝', '🌙'];
-  var MEMBER_EMO = ['🦁', '🌻', '🐉', '🦄', '🐻', '🐼', '🦊', '🐯', '🐨', '🐸', '🦋', '🐬', '🦖', '🐧', '🌸', '⭐'];
+  var MEMBER_EMO = ['🦁', '🌻', '🐉', '🦄', '🐻', '🐼', '🦊', '🐯', '🐨', '🐸', '🦋', '🐬', '🦖', '🐧', '🐱', '🌸', '⭐'];
   var COLORS = ['#0F9E8E', '#E2577A', '#3E6FE0', '#9A5BE0', '#F08A24', '#D94A3B', '#2E9E4F', '#C2417F'];
   var COLORNAME = { '#0F9E8E': 'Teal', '#E2577A': 'Pink', '#3E6FE0': 'Blue', '#9A5BE0': 'Purple', '#F08A24': 'Orange', '#D94A3B': 'Red', '#2E9E4F': 'Green', '#C2417F': 'Magenta' };
   var DAYN = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -56,17 +56,9 @@
 
   var SP = { on: false, idx: -1, parts: [], timer: null };
   function canSpeak() { return !!(window.speechSynthesis && window.SpeechSynthesisUtterance); }
-  function pickVoice() {
-    var vs = [];
-    try { vs = speechSynthesis.getVoices() || []; } catch (e) {}
-    var pref = ['en-US', 'en-GB'], i, j;
-    for (i = 0; i < pref.length; i++) for (j = 0; j < vs.length; j++) if ((vs[j].lang || '').replace('_', '-') === pref[i]) return vs[j];
-    for (j = 0; j < vs.length; j++) if (/^en/i.test(vs[j].lang || '')) return vs[j];
-    return null;
-  }
   function say(text, done) {
-    var u = new SpeechSynthesisUtterance(text), v = pickVoice();
-    u.lang = v && v.lang ? v.lang : 'en-US'; if (v) u.voice = v; u.rate = 0.9; u.pitch = 1;
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US'; u.rate = 0.9; u.pitch = 1;
     var fin = false; function end() { if (!fin) { fin = true; if (done) done(); } }
     u.onend = end; u.onerror = end;
     speechSynthesis.speak(u);
