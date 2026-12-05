@@ -15,6 +15,8 @@
   var COLORNAME = { '#0F9E8E': 'Teal', '#E2577A': 'Pink', '#3E6FE0': 'Blue', '#9A5BE0': 'Purple', '#F08A24': 'Orange', '#D94A3B': 'Red', '#2E9E4F': 'Green', '#C2417F': 'Magenta' };
   var DAYN = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   var PARTS = { morning: ['🌅', 'Morning'], day: ['☀️', 'During the day'], evening: ['🌙', 'Evening'] };
+  var LITTLE_EMO = ['🐱', '🧸', '🐻', '🐰', '🐶', '🦄', '🐼', '🐨', '🐵', '🦊', '🐯', '🐸', '🐷', '🐥', '🐹', '🐘', '🦒', '🐬', '🦖', '🐧'];
+  var JAR = { give: ['💝', 'Give'], save: ['🐷', 'Save'], spend: ['🛍️', 'Spend'] };
 
   function me() { return S && S.byId[ST.me] && !S.byId[ST.me].del ? S.byId[ST.me] : null; }
   function isParent() { var m = me(); return !!(m && m.role === 'parent'); }
@@ -45,7 +47,33 @@
   function stars(n) { return '<span class="star num" aria-label="' + esc(n) + ' stars">' + esc(n) + '</span>'; }
   // Rupiah belong in parent screens only, so kids never see "(up to Rp 50.000)" in a reward name.
   function kidText(t) { return String(t || '').replace(/\s*\((up to )?Rp[^)]*\)/i, ''); }
-  function pay(n, m) { return simple(m) ? stars(n) : coin(n); }
+  /* ---------- money system ---------- */
+  // With the money system on (econ), kids see money as Rp and points as stars. Before it, the old coins.
+  function econ() { return !!(S && S.econ); }
+  function rpOf(c) { return JF.rp((Number(c) || 0) * S.coinRp); }
+  function money(c) { return '<span class="cash num">' + esc(rpOf(c)) + '</span>'; }
+  function starW(n) { return n === 1 ? 'star' : 'stars'; }
+  // What a kid has to spend in the shop: stars with the money system, coins before it.
+  function bal(st) { return econ() ? st.stars : st.coins; }
+  function unitW(m, n) { return econ() || simple(m) ? starW(n) : (n === 1 ? 'coin' : 'coins'); }
+  function cost(c, m) { return econ() || simple(m) ? stars(c) : coin(c); }
+  // What a quest gives, for its card.
+  function qval(q, m) {
+    if (!econ()) return simple(m) ? stars(q.c) : coin(q.c);
+    return JF.questKind(q) === 'job' ? money(q.c) : stars(JF.doneStars('duty', q.c));
+  }
+  // What a done quest gave, as short text.
+  function doneTxt(e) {
+    if (!econ() || e.ts < S.econFrom) return '+' + (Number(e.d.c) || 0);
+    var k = JF.doneKind(S, e);
+    return k === 'job' ? '+' + rpOf(e.d.c) : '+' + JF.doneStars(k, e.d.c) + ' ⭐';
+  }
+  function doneVal(e) {
+    if (!econ() || e.ts < S.econFrom) return coin(e.d.c);
+    var k = JF.doneKind(S, e);
+    return k === 'job' ? money(e.d.c) : stars(JF.doneStars(k, e.d.c));
+  }
+  function lockLine(w) { return w.state === 'late' ? 'Closed at ' + JF.hourLabel(w.closes) : 'Opens at ' + JF.hourLabel(w.opens); }
   function tapAnim(id) { setTimeout(function () { var q = U.$(id); if (q) q.classList.add('pop'); }, 30); }
   // The page uses the one-minute undo, so draw again when the minute is over.
   function afterUndo() { setTimeout(function () { render(); }, JF.UNDO_MS + 1500); }
@@ -126,6 +154,7 @@
     }
     var scroll = window.pageYOffset;
     S = JF.build(ST.log);
+    V.hour = JF.hourOf(Date.now());
     var o = ownerMember();
     if (o && !me() && !V.pick) { ST.me = o.id; }
     // Parent mode closes when idle (not on the phone that belongs to that parent).
@@ -147,6 +176,7 @@
       }
       if (!isParent()) setTimeout(checkCelebrations, 350);
       if (isParent() && !ST.demo) setTimeout(addHelpQuest, 400);
+      if (isParent() && !ST.demo) setTimeout(addLittleQuest, 500);
     }
     if (keep) {
       var el = (keep.id && document.getElementById(keep.id)) || (keep.name && U.$('#app [name="' + keep.name + '"]'));
@@ -162,6 +192,11 @@
   function addHelpQuest() {
     if (!S || !isParent() || ST.demo || !S.quests.length || S.recs.quest.qhelp || V.helpAdded) return;
     V.helpAdded = true; ST.rec('quest', JF.helpQuest(S.quests.length + 1));
+  }
+  // And "Take care of my little ones" the same way. It only shows for kids who have added a little one.
+  function addLittleQuest() {
+    if (!S || !isParent() || ST.demo || !S.quests.length || S.recs.quest.qlittle || V.littleAdded) return;
+    V.littleAdded = true; ST.rec('quest', JF.littleQuest(S.quests.length + 1));
   }
 
   function topBar() {
@@ -196,6 +231,7 @@
     if (ST.storeErr) out += '<div class="banner" role="alert"><span class="grow">' + esc(ST.storeErr) + '</span></div>';
     if (ST.legacy && ST.conn && !ST.demo) out += '<div class="banner info"><span class="grow">' + esc(ST.legacyMsg) + '</span></div>';
     if (ST.demo) out += '<div class="banner info"><span class="grow">This is a sample family to look around. Nothing you do here is kept.</span><button data-a="enddemo">Leave</button></div>';
+    if (isParent() && !econ() && !ST.demo && !V.econLater && S.kids.length) out += '<div class="banner info"><span class="grow">💵 New money system is ready. Duties give stars, jobs pay money, and money goes into Give, Save and Spend jars.</span><button data-a="econlater">Later</button><button data-a="econon">Switch on</button></div>';
     return out;
   }
   function tabBar() {
@@ -230,7 +266,7 @@
   function whoView() {
     return '<div class="welcome" style="max-width:760px"><h1>Who\'s here?</h1><p>Tap your face.</p><div class="who-grid">' + S.members.map(function (m) {
       var st = S.stats[m.id];
-      var sub = m.role === 'parent' ? (m.pin ? '🔒 Parent' : 'Parent') : simple(m) ? '⭐ ' + st.coins + ' stars' : 'Level ' + st.lv.lvl + ' · ' + st.lv.title;
+      var sub = m.role === 'parent' ? (m.pin ? '🔒 Parent' : 'Parent') : simple(m) ? '⭐ ' + bal(st) + ' stars' : 'Level ' + st.lv.lvl + ' · ' + st.lv.title;
       return '<button class="who-tile" style="--c:' + col(m) + '" data-a="pick" data-v="' + esc(m.id) + '"><div class="face">' + esc(m.emoji) + '</div><b>' + esc(m.name) + '</b><span>' + esc(sub) + '</span></button>';
     }).join('') + '</div>' + (ST.demo ? '<p style="margin-top:22px"><button class="btn alt" data-a="enddemo">Leave the sample family</button></p>' : '') + (ownerMember() ? '<p style="margin-top:22px"><button class="btn alt" data-a="backowner">Back to ' + esc(ownerMember().name) + '</button></p>' : '') + '</div>';
   }
@@ -241,12 +277,12 @@
     if (simple(m)) {
       return '<section class="hero" style="--c:' + col(m) + '"><div class="who"><div class="ring" style="--p:1"><div class="face" aria-hidden="true">' + esc(m.emoji) + '</div></div>' +
         '<div class="grow"><h2>' + esc(m.name) + '</h2><div class="xp">You are doing great!</div></div></div>' +
-        '<div class="stats"><div class="stat"><b class="num">⭐ ' + st.coins + '</b><span>stars</span></div>' +
+        '<div class="stats"><div class="stat"><b class="num">⭐ ' + bal(st) + '</b><span>stars</span></div>' +
         '<div class="stat"><b class="num"><span class="flame' + (st.streak ? ' lit' : '') + '">🔥</span> ' + st.streak + '</b><span>' + (st.streak === 1 ? 'day in a row' : 'days in a row') + '</span></div></div></section>';
     }
     return '<section class="hero" style="--c:' + col(m) + '"><div class="who"><div class="ring" style="--p:' + lv.pct.toFixed(3) + '"><div class="face" aria-hidden="true">' + esc(m.emoji) + '</div></div>' +
       '<div class="grow"><div class="lvl">Level ' + lv.lvl + '</div><h2>' + esc(lv.title) + '</h2><div class="xp num">' + (st.xp - lv.from) + ' / ' + (lv.to - lv.from) + ' XP to level ' + (lv.lvl + 1) + '</div></div></div>' +
-      '<div class="stats"><div class="stat"><b class="num">🪙 ' + st.coins + '</b><span>coins to spend</span></div>' +
+      '<div class="stats"><div class="stat"><b class="num">' + (econ() ? '⭐ ' + st.stars + '</b><span>stars to spend</span>' : '🪙 ' + st.coins + '</b><span>coins to spend</span>') + '</div>' +
       '<div class="stat"><b class="num"><span class="flame' + (st.streak ? ' lit' : '') + '">🔥</span> ' + st.streak + '</b><span>' + (st.streak === 1 ? 'day streak' : 'days streak') + (st.best > st.streak ? ' · best ' + st.best : '') + '</span></div></div></section>';
   }
   // The note a kid sees when a parent said "Not yet". Kids cannot undo it, they just do the quest again.
@@ -257,29 +293,44 @@
   }
   function questRow(x, m, forParent) {
     var q = x.q, st = x.st, right = '', sub = [], ny = forParent ? '' : notYet(x);
-    if (q.who === 'any') sub.push('🎯 Bounty, first one to do it wins'); else sub.push(JF.repLabel(q.rep));
-    if (st === 'todo') right = forParent ? '<button class="btn sm ok go" data-a="markdone" data-q="' + esc(q.id) + '" data-m="' + esc(m.id) + '">Mark done</button>' : '<button class="btn go" data-a="done" data-q="' + esc(q.id) + '">Done!</button>';
+    var w = JF.questOpen(q), lock = !forParent && st === 'todo' && !w.open;
+    if (JF.isBounty(q)) sub.push('🎯 First one to do it gets it'); else sub.push(JF.repLabel(q.rep));
+    if (lock) sub = ['🔒 ' + lockLine(w)];
+    if (st === 'todo') right = forParent ? '<button class="btn sm ok go" data-a="markdone" data-q="' + esc(q.id) + '" data-m="' + esc(m.id) + '">Mark done</button>'
+      : lock ? '<button class="btn alt go" data-a="qlocked" data-q="' + esc(q.id) + '" aria-label="' + esc(q.title + ', ' + lockLine(w)) + '">🔒</button>'
+      : '<button class="btn go" data-a="done" data-q="' + esc(q.id) + '">Done!</button>';
     else if (st === 'ok') {
-      right = '<span class="tag ok">✓ +' + esc(x.ev.d.c) + '</span>';
+      right = '<span class="tag ok">✓ ' + esc(doneTxt(x.ev)) + '</span>';
       if (forParent) right += '<button class="btn sm no" data-a="reject" data-e="' + esc(x.ev.id) + '" style="margin-left:6px">Not yet</button>';
       else if (x.ev.by === m.id && JF.canUndo(x.ev)) right += '<button class="iconbtn undo" data-a="undo" data-e="' + esc(x.ev.id) + '" aria-label="Undo">↩︎</button>';
     }
     else if (st === 'taken') { right = '<span class="tag">' + av(S.byId[x.taken.d.m], 'sm') + '</span>'; sub = ['Taken by ' + name(x.taken.d.m)]; }
-    return '<div class="quest ' + st + (ny ? ' again' : '') + '" id="q-' + esc(q.id) + '"><div class="em" aria-hidden="true">' + esc(q.emoji || '⭐') + '</div><div class="grow"><div class="t">' + esc(q.title) + '</div><div class="s">' + (forParent ? coin(q.c) : pay(q.c, m)) + ' &nbsp;' + (ny ? '<span class="note">' + esc(ny) + '</span>' : esc(sub.join(' · '))) + '</div></div>' + right + '</div>';
+    return '<div class="quest ' + st + (ny ? ' again' : '') + (lock ? ' locked' : '') + '" id="q-' + esc(q.id) + '"><div class="em" aria-hidden="true">' + esc(q.emoji || '⭐') + '</div><div class="grow"><div class="t">' + esc(q.title) + '</div><div class="s">' + (forParent && !econ() ? coin(q.c) : qval(q, m)) + ' &nbsp;' + (ny ? '<span class="note">' + esc(ny) + '</span>' : esc(sub.join(' · '))) + '</div></div>' + right + '</div>';
   }
   // Little kids get big picture tiles. Tap the words to hear them, tap the sticker button when it is done.
   function questTile(x, m) {
-    var q = x.q, st = x.st, ny = notYet(x), body;
-    if (st === 'todo') body = '<button class="btn stk" data-a="done" data-q="' + esc(q.id) + '" aria-label="Done, ' + esc(q.title) + '">⭐ Done</button>';
-    else if (st === 'ok') body = '<span class="got">✓ ' + stars(x.ev.d.c) + '</span>' + (x.ev.by === m.id && JF.canUndo(x.ev) ? '<button class="undo" data-a="undo" data-e="' + esc(x.ev.id) + '" aria-label="Undo">↩︎ Undo</button>' : '');
+    var q = x.q, st = x.st, ny = notYet(x), body, w = JF.questOpen(q), lock = st === 'todo' && !w.open;
+    if (lock) body = '<button class="btn alt stk" data-a="qlocked" data-q="' + esc(q.id) + '" aria-label="' + esc(q.title + ', ' + lockLine(w)) + '">🔒 ' + esc(lockLine(w)) + '</button>';
+    else if (st === 'todo') body = '<button class="btn stk" data-a="done" data-q="' + esc(q.id) + '" aria-label="Done, ' + esc(q.title) + '">⭐ Done</button>';
+    else if (st === 'ok') body = '<span class="got">✓ ' + (econ() ? doneVal(x.ev) : stars(x.ev.d.c)) + '</span>' + (x.ev.by === m.id && JF.canUndo(x.ev) ? '<button class="undo" data-a="undo" data-e="' + esc(x.ev.id) + '" aria-label="Undo">↩︎ Undo</button>' : '');
     else body = '<span class="tag">' + av(S.byId[x.taken.d.m], 'sm') + ' ' + esc(name(x.taken.d.m)) + '</span>';
-    return '<div class="tile ' + st + (ny ? ' again' : '') + '" id="q-' + esc(q.id) + '"><div class="pic" aria-hidden="true">' + esc(q.emoji || '⭐') + '</div>' +
+    return '<div class="tile ' + st + (ny ? ' again' : '') + (lock ? ' locked' : '') + '" id="q-' + esc(q.id) + '"><div class="pic" aria-hidden="true">' + esc(q.emoji || '⭐') + '</div>' +
       '<button class="ttl" data-a="hear" data-t="' + esc(q.title) + '" aria-label="Hear it: ' + esc(q.title) + '">' + esc(q.title) + '</button>' +
+      (econ() && st === 'todo' ? '<div>' + qval(q, m) + '</div>' : '') +
       (ny ? '<div class="small" style="font-weight:800;color:var(--no-ink)">Try again 🔄</div>' : '') + body + '</div>';
   }
   function questList(m, forParent) {
-    var list = JF.questsFor(S, m, S.today), sm = !forParent && simple(m);
+    var list = JF.questsFor(S, m, S.today);
     if (!list.length) return '<div class="card"><div class="empty"><span class="big">🌤️</span>No quests today. Enjoy your day!</div></div>';
+    if (forParent || !econ()) return questBlock(list, m, forParent);
+    // With the money system kids see two groups: family jobs (stars) and jobs that pay (money).
+    var duties = list.filter(function (x) { return JF.questKind(x.q) === 'duty'; }), jobs = list.filter(function (x) { return JF.questKind(x.q) === 'job'; });
+    function left(l) { var n = l.filter(function (x) { return x.st === 'todo'; }).length; return n ? n + ' left' : 'All done'; }
+    return (duties.length ? '<div class="sec" style="margin-top:6px"><h2>My family jobs</h2><span class="mute small">' + left(duties) + '</span></div><p class="mute small subline">Because we are a family ⭐</p>' + questBlock(duties, m) : '') +
+      (jobs.length ? '<div class="sec"><h2>Jobs that pay</h2><span class="mute small">' + left(jobs) + '</span></div><p class="mute small subline">Extra jobs that earn real money 💵</p>' + questBlock(jobs, m) : '');
+  }
+  function questBlock(list, m, forParent) {
+    var sm = !forParent && simple(m);
     var out = '', part = '', open = false;
     list.forEach(function (x) {
       var p = JF.part(x.q.part);
@@ -310,7 +361,7 @@
   }
   function hud(m) {
     var st = S.stats[m.id], sm = simple(m), bn = st.bibleStreak;
-    return '<div class="hud"><div><b class="num">' + (sm ? '⭐ ' : '🪙 ') + st.coins + '</b><span>' + (sm ? 'stars' : 'coins') + '</span></div>' +
+    return '<div class="hud"><div><b class="num">' + (econ() ? '⭐ ' + st.stars : (sm ? '⭐ ' : '🪙 ') + st.coins) + '</b><span>' + (econ() || sm ? 'stars' : 'coins') + '</span></div>' +
       '<div><b class="num"><span class="flame' + (st.streak ? ' lit' : '') + '">🔥</span> ' + st.streak + '</b><span>quest streak</span></div>' +
       '<div><b class="num">📖 ' + bn + '</b><span>Bible days in a row</span></div></div>';
   }
@@ -322,15 +373,15 @@
   // The next reward the kid has not reached yet.
   function nextReward(st) {
     var rs = S.rewards.filter(function (r) { return r.on !== 0; });
-    for (var i = 0; i < rs.length; i++) if (st.coins < (Number(rs[i].c) || 0)) return rs[i];
+    for (var i = 0; i < rs.length; i++) if (bal(st) < (Number(rs[i].c) || 0)) return rs[i];
     return null;
   }
   function nextTreatCard(m) {
     var st = S.stats[m.id], r = nextReward(st);
     if (!r) return S.rewards.length ? '<div class="card"><div class="row"><span style="font-size:40px">🎉</span><div class="grow"><h3>You can get anything in the shop!</h3></div><button class="btn sm" data-a="tab" data-v="shop">Shop</button></div></div>' : '';
-    var more = r.c - st.coins;
-    return '<div class="card"><div class="row" style="margin-bottom:10px"><span style="font-size:44px">' + esc(r.emoji || '🎁') + '</span><div class="grow"><div class="mute small" style="font-weight:800">Next treat</div><h3>' + esc(kidText(r.title)) + '</h3></div></div>' + stickerRow(st.coins / r.c) +
-      '<p style="margin:10px 0 0;font-weight:850;font-size:18px">' + more + ' more ' + (simple(m) ? 'star' + (more > 1 ? 's' : '') : 'coin' + (more > 1 ? 's' : '')) + '!</p></div>';
+    var more = r.c - bal(st);
+    return '<div class="card"><div class="row" style="margin-bottom:10px"><span style="font-size:44px">' + esc(r.emoji || '🎁') + '</span><div class="grow"><div class="mute small" style="font-weight:800">Next treat</div><h3>' + esc(kidText(r.title)) + '</h3></div></div>' + stickerRow(bal(st) / r.c) +
+      '<p style="margin:10px 0 0;font-weight:850;font-size:18px">' + more + ' more ' + unitW(m, more) + '!</p></div>';
   }
   function todayView() {
     var m = me(), st = S.stats[m.id], sm = simple(m), list = JF.questsFor(S, m, S.today);
@@ -338,11 +389,11 @@
     var nudge = '';
     if (!sm) {
       if (st.streak && !st.doneToday) nudge = '<div class="banner info"><span class="grow">🔥 Finish one quest today to keep your ' + st.streak + '-day streak going.</span></div>';
-      else if (st.nextBonus && st.doneToday && st.nextBonus.at - st.streak <= 2) nudge = '<div class="banner info"><span class="grow">🔥 ' + (st.nextBonus.at - st.streak) + ' more day' + (st.nextBonus.at - st.streak > 1 ? 's' : '') + ' to a ' + st.nextBonus.at + '-day streak bonus of ' + st.nextBonus.c + ' coins.</span></div>';
+      else if (st.nextBonus && st.doneToday && st.nextBonus.at - st.streak <= 2) nudge = '<div class="banner info"><span class="grow">🔥 ' + (st.nextBonus.at - st.streak) + ' more day' + (st.nextBonus.at - st.streak > 1 ? 's' : '') + ' to a ' + st.nextBonus.at + '-day streak bonus of ' + st.nextBonus.c + ' ' + (econ() ? 'stars' : 'coins') + '.</span></div>';
     }
     var mine = myAgenda(m, 1);
-    var leftCol = bibleCard(m) + hud(m) + nudge + '<div class="sec" style="margin-top:6px"><h2>Today\'s quests</h2><span class="mute small">' + (left ? left + ' left' : 'All done') + '</span></div>' + questList(m);
-    var right = nextTreatCard(m) + (mine && !sm ? '<div class="sec"><h2>Today for you</h2></div>' + mine : '') + fgoalCards();
+    var leftCol = bibleCard(m) + hud(m) + (econ() ? jarsCard(m) : '') + nudge + (econ() ? '' : '<div class="sec" style="margin-top:6px"><h2>Today\'s quests</h2><span class="mute small">' + (left ? left + ' left' : 'All done') + '</span></div>') + questList(m);
+    var right = nextTreatCard(m) + littleCard(m) + (mine && !sm ? '<div class="sec"><h2>Today for you</h2></div>' + mine : '') + fgoalCards();
     return '<div class="grid2"><div>' + leftCol + '</div><div>' + right + '</div></div>';
   }
   // Look: Auto follows the phone. Saved on this device only, never sent to the Sheet.
@@ -360,8 +411,8 @@
     var fam = '<div class="sec"><h2>Family</h2></div>' + (verse ? '<div class="verse"><div class="small" style="font-weight:800;opacity:.85;margin-bottom:8px">Verse of the week</div><q>' + esc(JF.verseText(verse.t)) + '</q><div class="ref">' + esc(verse.ref || '') + '</div></div>' : '') +
       '<div class="card"><div class="row" style="margin-bottom:6px"><h3 class="grow">Prayer wall</h3><button class="btn sm alt" data-a="addpray">Add a prayer</button></div>' +
       (pr.length ? pr.slice(0, 6).map(function (p) { var who = S.byId[p.by]; return '<div class="prayer">' + (who ? av(who, 'sm') : '<span class="av sm">🙏</span>') + '<div class="grow"><div class="txt">' + esc(p.text) + '</div></div></div>'; }).join('') : '<div class="empty">Nothing yet. Add something to pray about.</div>') + '</div>';
-    var left = hero(m) + goalCard(m) + badgeCard(m, sm);
-    var right = (mine && !sm ? '<div class="sec"><h2>Today for you</h2></div>' + mine : '') + fam + lookCard();
+    var left = hero(m) + (econ() ? jarsCard(m) : '') + goalCard(m) + littleCard(m) + badgeCard(m, sm);
+    var right = (econ() ? historyCard(m) : '') + (mine && !sm ? '<div class="sec"><h2>Today for you</h2></div>' + mine : '') + fam + lookCard();
     return '<div class="grid2"><div>' + left + '</div><div>' + right + '</div></div>';
   }
   function weekVerse() {
@@ -379,9 +430,76 @@
     });
     return out;
   }
-  // A kid's savings goal, always in coins. Rupiah stay in the parent screens.
+  /* ---------- jars ---------- */
+  // Give, Save and Spend in Rp, with the money that is not divided yet on top.
+  function jarsCard(m, forParent) {
+    var st = S.stats[m.id], j = st.jars, sm = simple(m) && !forParent, top = Math.max(1, j.give, j.save, j.spend), anim = V.jarAnim === m.id;
+    var cells = ['give', 'save', 'spend'].map(function (k) {
+      return '<div class="jar ' + k + (anim ? ' fillup' : '') + '"><div class="jic" style="--f:' + Math.round(j[k] / top * 100) + '%"><span aria-hidden="true">' + JAR[k][0] + '</span></div><b class="num">' + esc(rpOf(j[k])) + '</b><span>' + JAR[k][1] + '</span></div>';
+    }).join('');
+    var un = j.unsorted > 0 ? (forParent ? '<p class="small" style="font-weight:750;margin:10px 0 0">💰 ' + esc(rpOf(j.unsorted)) + ' not divided yet</p>'
+      : '<button class="btn wide divide" data-a="divide" data-m="' + esc(m.id) + '">💰 Divide my money · ' + esc(rpOf(j.unsorted)) + '</button>') : '';
+    return '<div class="card jars-card' + (sm ? ' big' : '') + '"><div class="row" style="margin-bottom:10px"><h3 class="grow">' + (forParent ? 'Money jars' : 'My money') + '</h3>' + (j.unsorted > 0 ? '<span class="tag wait">💰 ' + esc(rpOf(j.unsorted)) + ' to divide</span>' : '') + '</div><div class="jars">' + cells + '</div>' + un + '</div>';
+  }
+  /* ---------- little ones ---------- */
+  function littleCard(m, forParent) {
+    var ls = JF.littlesOf(S, m.id);
+    return '<div class="card"><div class="row" style="margin-bottom:8px"><h3 class="grow">' + (forParent ? esc(m.name) + '\'s little ones' : 'My little ones') + '</h3><button class="btn sm alt" data-a="addlittle" data-m="' + esc(m.id) + '">＋ Add</button></div>' +
+      (ls.length ? '<div class="littles">' + ls.map(function (l) {
+        return '<button class="little" data-a="editlittle" data-v="' + esc(l.id) + '" aria-label="' + esc('Change ' + l.name) + '"><span class="e" aria-hidden="true">' + esc(l.emoji || '🧸') + '</span><span class="n">' + esc(l.name) + '</span></button>';
+      }).join('') + '</div>' : '<div class="empty" style="padding:8px">Add the plush friends you take care of.</div>') + '</div>';
+  }
+  /* ---------- history: money moves and star moves ---------- */
+  // cur 'star', 'money' or 'coin' (the old coins, before the money system)
+  function hv(n, cur) {
+    var sign = n > 0 ? '+' : n < 0 ? '−' : '', a = Math.abs(n);
+    return cur === 'star' ? sign + a + ' ⭐' : cur === 'money' ? sign + rpOf(a) : sign + a;
+  }
+  function historyOf(id) {
+    var k = S.byId[id], hist = [], E = econ(), cut = E ? S.econFrom : Infinity, cutDay = E ? JF.dayOf(cut) : '9999-12-31', old = E ? 'money' : 'coin';
+    S.dones.forEach(function (e) {
+      if (e.d.m !== id) return;
+      var v;
+      if (e.st !== 'ok') v = e.undone ? 'undone' : e.st === 'lost' ? 'taken' : 'not yet';
+      else if (e.ts < cut) v = hv(Number(e.d.c) || 0, old);
+      else { var kd = JF.doneKind(S, e); v = kd === 'job' ? hv(Number(e.d.c) || 0, 'money') + ' · ' + hv(JF.JOB_STARS, 'star') : hv(JF.doneStars(kd, e.d.c), 'star'); }
+      hist.push({ ts: e.ts, t: (e.d.emoji || '') + ' ' + e.d.title, c: v });
+    });
+    S.bibles.forEach(function (e) { if (e.d.m === id && !e.undone && !e.lost && e.d.what !== 'note') hist.push({ ts: e.ts, t: (e.d.what === 'pray' ? '🙏 Prayed' : '📖 ' + (JF.readVer(k, S.today) === 'younger' ? 'Listened' : 'Read')) + ' · ' + fmtDay(e.d.day, { day: 'numeric', month: 'short' }), c: hv(JF.BIBLE_COINS[e.d.what], e.ts < cut ? old : 'star') }); });
+    S.bonuses.forEach(function (e) {
+      if (e.d.m !== id) return;
+      var cur = e.ts < cut ? old : e.d.cur === 'money' ? 'money' : 'star', c = Number(e.d.c) || 0;
+      var lab = cur === 'money' && e.d.jar === 'save' ? '🐷 ' + (e.d.why || 'Saving bonus') : (c > 0 ? (cur === 'money' ? '💵 Money bonus' : '⭐ Bonus') : '➖ Taken back') + (e.d.why ? ' for ' + e.d.why : '');
+      hist.push({ ts: e.ts, t: lab, c: hv(c, cur) });
+    });
+    S.buys.forEach(function (e) { if (e.d.m === id) hist.push({ ts: e.ts, t: (e.d.emoji || '🎁') + ' Got ' + kidText(e.d.title), c: e.st === 'refunded' ? 'refunded' : hv(-(Number(e.d.c) || 0), e.ts < cut ? old : 'star') }); });
+    S.cash.forEach(function (e) {
+      if (e.d.m !== id) return;
+      var lab = e.ts < cut ? '💵 Paid out ' + JF.rp(e.d.rp) : e.d.jar === 'give' ? '💝 Offering for Sunday school' : '💵 From the ' + (JF.JAR_NAMES[e.d.jar] || 'Spend') + ' jar';
+      hist.push({ ts: e.ts, t: lab, c: e.ts < cut && !E ? '-' + e.d.c : '−' + JF.rp(e.d.rp) });
+    });
+    S.jars.forEach(function (e) {
+      if (e.d.m !== id || e.ts < cut) return;
+      hist.push({ ts: e.ts, t: '🫙 Divided into jars', sub: '💝 ' + rpOf(e.d.give) + ' · 🐷 ' + rpOf(e.d.save) + ' · 🛍️ ' + rpOf(e.d.spend), c: rpOf((Number(e.d.give) || 0) + (Number(e.d.save) || 0) + (Number(e.d.spend) || 0)) });
+    });
+    S.stats[id].hits.forEach(function (h) { hist.push({ ts: JF.dayEndTs(h.day), t: '🔥 ' + h.n + '-day streak bonus', c: hv(h.c, h.day < cutDay ? old : 'star') }); });
+    return hist.sort(function (a, b) { return b.ts - a.ts; });
+  }
+  function histRows(hist, n) {
+    return hist.length ? hist.slice(0, n).map(function (h) { return '<div class="li"><div class="grow"><div class="txt">' + esc(h.t) + '</div><div class="mute small">' + esc(when(h.ts)) + (h.sub ? ' · ' + esc(h.sub) : '') + '</div></div><b class="num" style="text-align:right">' + esc(h.c) + '</b></div>'; }).join('') : '<div class="empty">Nothing yet.</div>';
+  }
+  function historyCard(m) { return '<div class="sec"><h2>My stars and money</h2></div><div class="card">' + histRows(historyOf(m.id), 15) + '</div>'; }
+
+  // A kid's savings goal. With the money system it is in Rp and only the Save jar counts. Before it, in coins.
   function goalCard(m) {
     var st = S.stats[m.id], g = st.goal, sm = simple(m);
+    if (econ()) {
+      if (!g) return isParent() ? '' : '<div class="card"><div class="row"><span style="font-size:34px">🐷</span><div class="grow"><h3>Saving for something?</h3><div class="mute small">Set a goal and watch your Save jar grow toward it.</div></div><button class="btn sm alt" data-a="goal" data-m="' + esc(m.id) + '">Set goal</button></div></div>';
+      var gr = Math.max(1, Number(g.rp) || 0), have = st.goalHave, gp = Math.min(1, have / gr);
+      return '<div class="card"><div class="row" style="margin-bottom:10px"><span style="font-size:34px">' + esc(g.emoji || '🐷') + '</span><div class="grow"><h3>' + esc(g.title) + '</h3><div class="mute small num">' + esc(JF.rp(Math.min(have, gr))) + ' of ' + esc(JF.rp(gr)) + ' in my Save jar</div></div><button class="iconbtn" data-a="goal" data-m="' + esc(m.id) + '" aria-label="Edit goal">✏️</button></div>' +
+        (sm ? stickerRow(gp) : '<div class="bar green"><i style="width:' + (gp * 100).toFixed(1) + '%"></i></div>') +
+        (gp >= 1 ? '<p class="small" style="margin:10px 0 0;font-weight:750">🎉 You reached it! Ask a parent to take it out of your Save jar.</p>' : '<p class="small mute" style="margin:8px 0 0;font-weight:650">' + esc(JF.rp(gr - have)) + ' more to go</p>') + '</div>';
+    }
     if (!g) return isParent() || sm ? '' : '<div class="card"><div class="row"><span style="font-size:34px">🐷</span><div class="grow"><h3>Saving for something?</h3><div class="mute small">Set a goal and watch your coins grow toward it.</div></div><button class="btn sm alt" data-a="goal" data-m="' + esc(m.id) + '">Set goal</button></div></div>';
     var need = Math.max(1, Math.ceil(Number(g.rp) / S.coinRp)), pct = Math.min(1, st.coins / need);
     if (sm) return '<div class="card"><div class="row" style="margin-bottom:10px"><span style="font-size:40px">' + esc(g.emoji || '🐷') + '</span><div class="grow"><h3>' + esc(g.title) + '</h3></div></div>' + stickerRow(pct) + '<p style="margin:10px 0 0;font-weight:850;font-size:18px">' + (pct >= 1 ? '🎉 You did it!' : (need - st.coins) + ' more stars!') + '</p></div>';
@@ -392,7 +510,7 @@
     return S.fgoals.map(function (g) {
       var p = JF.fgoalProgress(S, g);
       return '<div class="card"><div class="row" style="margin-bottom:10px"><span style="font-size:34px">' + esc(g.emoji || '🎉') + '</span><div class="grow"><div class="mute small" style="font-weight:800">Family team goal</div><h3>' + esc(g.title) + '</h3></div>' + (isParent() ? '<b class="num">' + p.n + '/' + esc(g.target) + '</b>' : '') + '</div><div class="bar"><i style="width:' + (p.pct * 100).toFixed(1) + '%"></i></div>' +
-        (p.pct >= 1 ? '<p class="small" style="margin:10px 0 0;font-weight:750">🎉 You did it together! Time to plan it.</p>' : '<p class="small mute" style="margin:8px 0 0;font-weight:650">Every star or coin any of you earns counts.</p>') + '</div>';
+        (p.pct >= 1 ? '<p class="small" style="margin:10px 0 0;font-weight:750">🎉 You did it together! Time to plan it.</p>' : '<p class="small mute" style="margin:8px 0 0;font-weight:650">' + (econ() ? 'Every star any of you earns counts.' : 'Every star or coin any of you earns counts.') + '</p>') + '</div>';
     }).join('');
   }
   function badgeCard(m, onlyEarned) {
@@ -413,7 +531,7 @@
     var bb = nb > (ST.seen[key + 'bb'] || 0) ? ['b7', 'b14', 'b31'].filter(function (b) { return st.badges[b]; }).pop() : '';
     ST.seen[key + 'lvl'] = Math.max(ST.seen[key + 'lvl'] || 1, st.lv.lvl); ST.seen[key + 'sb'] = st.hits.length; ST.seen[key + 'bb'] = Math.max(ST.seen[key + 'bb'] || 0, nb); ST.saveSeen();
     var queue = [];
-    if (sb) queue.push(['🔥', sb.n + '-day streak!', 'You earned ' + sb.c + ' bonus ' + (sm ? 'stars' : 'coins') + ' for keeping it going.']);
+    if (sb) queue.push(['🔥', sb.n + '-day streak!', 'You earned ' + sb.c + ' bonus ' + (sm || econ() ? 'stars' : 'coins') + ' for keeping it going.']);
     if (bb) { var bd = JF.BADGES.filter(function (b) { return b.id === bb; })[0]; queue.push([bd.e, bd.t + '!', bb === 'b31' ? 'You did the whole December plan. God is proud of you, and so are we.' : 'You keep coming back to God\'s Word. Keep going!']); }
     if (lvlUp) queue.push([m.emoji, 'Level ' + st.lv.lvl + '!', 'You are now a ' + st.lv.title + '.']);
     (function next() { var x = queue.shift(); if (x) U.celebrate(x[0], x[1], x[2], next); })();
@@ -444,7 +562,7 @@
     }
     var kids = S.kids.map(function (k) {
       var st = S.stats[k.id], list = JF.questsFor(S, k, S.today), dn = list.filter(function (x) { return x.st === 'ok'; }).length;
-      return '<button class="card kidcard" data-a="kid" data-v="' + esc(k.id) + '">' + av(k, 'lg') + '<div class="grow"><h3>' + esc(k.name) + '</h3><div class="meta">Level ' + st.lv.lvl + ' ' + esc(st.lv.title) + ' · 🔥 ' + st.streak + ' · 📖 ' + st.bibleStreak + '</div><div class="meta num">🪙 ' + st.coins + ' · ' + esc(JF.rp(st.rp)) + '</div></div><div style="text-align:right"><b class="num" style="font-size:22px">' + dn + '/' + list.length + '</b><div class="meta">quests done</div></div></button>';
+      return '<button class="card kidcard" data-a="kid" data-v="' + esc(k.id) + '">' + av(k, 'lg') + '<div class="grow"><h3>' + esc(k.name) + '</h3><div class="meta">Level ' + st.lv.lvl + ' ' + esc(st.lv.title) + ' · 🔥 ' + st.streak + ' · 📖 ' + st.bibleStreak + '</div><div class="meta num">' + (econ() ? '⭐ ' + st.stars + ' · ' + esc(rpOf(st.coins)) + (st.jars.unsorted ? ' · ' + esc(rpOf(st.jars.unsorted)) + ' to divide' : '') : '🪙 ' + st.coins + ' · ' + esc(JF.rp(st.rp))) + '</div></div><div style="text-align:right"><b class="num" style="font-size:22px">' + dn + '/' + list.length + '</b><div class="meta">quests done</div></div></button>';
     }).join('');
     // Quests count at once. Here a parent can say "Not yet" afterwards.
     var done = S.dones.filter(function (e) { return e.d.day === S.today && e.st === 'ok' && S.byId[e.d.m] && S.byId[e.d.m].role === 'kid'; }).sort(function (a, b) { return b.ts - a.ts; });
@@ -454,7 +572,8 @@
       var extra = [];
       if (e.d.thanks && e.d.thanks.length) extra.push('Thankful for ' + thanksText(e.d));
       if (e.d.text) extra.push(e.d.text);
-      return '<div class="doneitem">' + av(S.byId[e.d.m], 'sm') + '<div class="grow"><div class="t">' + esc(e.d.emoji || '') + ' ' + esc(e.d.title) + '</div><div class="s">' + esc(name(e.d.m)) + ' · ' + esc(clock(e.ts)) + ' · ' + coin(e.d.c) + (extra.length ? '<br>' + esc(extra.join(' · ')) : '') + '</div></div><button class="btn sm no" data-a="reject" data-e="' + esc(e.id) + '">Not yet</button></div>';
+      if (e.d.little && e.d.little.length) extra.push(littleText(e.d.little));
+      return '<div class="doneitem">' + av(S.byId[e.d.m], 'sm') + '<div class="grow"><div class="t">' + esc(e.d.emoji || '') + ' ' + esc(e.d.title) + '</div><div class="s">' + esc(name(e.d.m)) + ' · ' + esc(clock(e.ts)) + ' · ' + doneVal(e) + (extra.length ? '<br>' + esc(extra.join(' · ')) : '') + '</div></div><button class="btn sm no" data-a="reject" data-e="' + esc(e.id) + '">Not yet</button></div>';
     }).join('') + (done.length > 6 && !V.allDone ? '<button class="btn alt wide" data-a="alldone" style="margin-top:8px">Show all ' + done.length + '</button>' : '') +
       back.map(function (e) { return '<div class="doneitem" style="opacity:1">' + av(S.byId[e.d.m], 'sm') + '<div class="grow"><div class="t">' + esc(e.d.emoji || '') + ' ' + esc(e.d.title) + '</div><div class="s">' + esc(name(e.d.m)) + ' · sent back' + (e.why && e.why !== 'Undone' ? ', ' + esc(e.why) : '') + '</div></div><span class="tag no2">Not yet</span></div>'; }).join('') : '<div class="empty">Nothing done yet today.</div>') + '</div>';
     var thanks = '';
@@ -469,15 +588,26 @@
     if (!ST.demo && !S.parents.some(function (p) { return p.pin; })) bd = '<div class="banner info"><span class="grow">No parent PIN is set yet. Open Family, tap your name and choose Set a PIN, so only parents can use the parent buttons.</span></div>' + bd;
     var shopN = S.items.filter(function (i) { return i.list === 'shop' && !i.done; }).length;
     var todoN = S.items.filter(function (i) { return i.list === 'todo' && !i.done; }).length;
-    var lists = '<div class="card"><button class="setrow" data-a="golist" data-v="shop"><span class="ic">🛒</span><span class="grow">Shopping list</span><b class="num">' + shopN + '</b><span class="go">›</span></button><button class="setrow" data-a="golist" data-v="todo"><span class="ic">✅</span><span class="grow">Family to-dos</span><b class="num">' + todoN + '</b><span class="go">›</span></button><button class="setrow" data-a="quests"><span class="ic">🗺️</span><span class="grow">Quests and coin values</span><span class="go">›</span></button></div>';
+    var lists = '<div class="card"><button class="setrow" data-a="golist" data-v="shop"><span class="ic">🛒</span><span class="grow">Shopping list</span><b class="num">' + shopN + '</b><span class="go">›</span></button><button class="setrow" data-a="golist" data-v="todo"><span class="ic">✅</span><span class="grow">Family to-dos</span><b class="num">' + todoN + '</b><span class="go">›</span></button><button class="setrow" data-a="quests"><span class="ic">🗺️</span><span class="grow">' + (econ() ? 'Duties and jobs' : 'Quests and coin values') + '</span><span class="go">›</span></button></div>';
     var left = bd + famCard() + needs + '<div class="sec"><h2>The kids</h2></div>' + (kids || '<div class="card"><div class="empty">Add a child in Family to start quests.</div></div>') + doneCard;
     var right = thanks + '<div class="sec"><h2>Today</h2><button class="link" data-a="addev">Add</button></div>' + (today || '<div class="card"><div class="empty">Nothing on the agenda today.</div></div>') + fgoalCards() + lists;
     return '<div class="grid2"><div>' + left + '</div><div>' + right + '</div></div>';
   }
   function thanksText(d) {
-    var out = (d.thanks || []).map(function (k) { var t = JF.THANKS.filter(function (x) { return x[0] === k; })[0]; return t ? t[1] + ' ' + t[2] : ''; }).filter(Boolean);
+    var out = (d.thanks || []).map(function (k) {
+      if (/^l:/.test(k)) { var l = S.recs.little[k.slice(2)]; return l ? (l.emoji || '🧸') + ' ' + l.name : ''; }
+      var t = JF.THANKS.filter(function (x) { return x[0] === k; })[0]; return t ? t[1] + ' ' + t[2] : '';
+    }).filter(Boolean);
     if (d.text && JF.askKind({ title: d.title }) === 'thanks') out.push('✏️ ' + d.text);
     return out.join(', ');
+  }
+
+  // "Bun: Fed, Hugged · Teddy: Tucked in"
+  function littleText(list) {
+    return (list || []).map(function (x) {
+      var l = S.recs.little[x.id], did = (x.did || []).map(function (k) { var a = JF.LITTLE_DO.filter(function (y) { return y[0] === k; })[0]; return a ? a[2] : ''; }).filter(Boolean);
+      return (l ? (l.emoji || '🧸') + ' ' + l.name : 'A little one') + (did.length ? ' ' + did.join(', ') : '');
+    }).join(' · ');
   }
 
   /* ================= parent: Bible tab ================= */
@@ -513,22 +643,18 @@
   }
 
   function kidSheet(id) {
-    var k = S.byId[id], st = S.stats[id];
-    var hist = [];
-    S.dones.forEach(function (e) { if (e.d.m === id) hist.push({ ts: e.ts, t: (e.d.emoji || '') + ' ' + e.d.title, c: e.st === 'ok' ? '+' + e.d.c : e.undone ? 'undone' : 'not yet' }); });
-    S.bibles.forEach(function (e) { if (e.d.m === id && !e.undone && !e.lost && e.d.what !== 'note') hist.push({ ts: e.ts, t: (e.d.what === 'pray' ? '🙏 Prayed' : '📖 ' + (JF.readVer(k, S.today) === 'younger' ? 'Listened' : 'Read')) + ' · ' + fmtDay(e.d.day, { day: 'numeric', month: 'short' }), c: '+' + JF.BIBLE_COINS[e.d.what] }); });
-    S.bonuses.forEach(function (e) { if (e.d.m === id) hist.push({ ts: e.ts, t: (e.d.c > 0 ? '⭐ Bonus' : '➖ Taken back') + (e.d.why ? ' for ' + e.d.why : ''), c: (e.d.c > 0 ? '+' : '') + e.d.c }); });
-    S.buys.forEach(function (e) { if (e.d.m === id) hist.push({ ts: e.ts, t: (e.d.emoji || '🎁') + ' Bought ' + e.d.title, c: e.st === 'refunded' ? 'refunded' : '-' + e.d.c }); });
-    S.cash.forEach(function (e) { if (e.d.m === id) hist.push({ ts: e.ts, t: '💵 Paid out ' + JF.rp(e.d.rp), c: '-' + e.d.c }); });
-    st.hits.forEach(function (h) { hist.push({ ts: JF.dayEndTs(h.day), t: '🔥 ' + h.n + '-day streak bonus', c: '+' + h.c }); });
-    hist.sort(function (a, b) { return b.ts - a.ts; });
+    var k = S.byId[id], st = S.stats[id], E = econ();
+    var hist = historyOf(id);
     var ver = JF.readVer(k, S.today), sm = JF.simple(k, S.today);
-    var body = '<div class="row" style="margin-bottom:6px">' + av(k, 'lg') + '<div class="grow"><b style="font-size:19px">Level ' + st.lv.lvl + ' ' + esc(st.lv.title) + '</b><div class="mute small num">🪙 ' + st.coins + ' coins = ' + esc(JF.rp(st.rp)) + ' · 🔥 ' + st.streak + ' days · ' + st.done + ' quests done</div><div class="mute small num">📖 ' + st.bibleStreak + ' Bible days in a row · ' + st.bibleDays + ' days done</div><div class="mute small num">Paid out so far: ' + esc(JF.rp(st.paidRp)) + '</div></div></div>' +
-      '<div class="foot" style="margin-top:12px"><button class="btn alt" data-x="bonus">⭐ Bonus</button><button class="btn alt" data-x="pay">💵 Pay out</button></div>' +
+    var line1 = E ? '⭐ ' + st.stars + ' stars · ' + esc(rpOf(st.coins)) + ' in jars · 🔥 ' + st.streak + ' days · ' + st.done + ' quests done' : '🪙 ' + st.coins + ' coins = ' + esc(JF.rp(st.rp)) + ' · 🔥 ' + st.streak + ' days · ' + st.done + ' quests done';
+    var body = '<div class="row" style="margin-bottom:6px">' + av(k, 'lg') + '<div class="grow"><b style="font-size:19px">Level ' + st.lv.lvl + ' ' + esc(st.lv.title) + '</b><div class="mute small num">' + line1 + '</div><div class="mute small num">📖 ' + st.bibleStreak + ' Bible days in a row · ' + st.bibleDays + ' days done</div><div class="mute small num">' + (E ? 'Given out so far ' : 'Paid out so far: ') + esc(JF.rp(st.paidRp)) + '</div></div></div>' +
+      (E ? '<div style="margin-top:12px">' + jarsCard(k, true) + '</div><div class="foot" style="margin-top:0;flex-wrap:wrap"><button class="btn alt" data-x="bonus">⭐ Bonus</button><button class="btn alt" data-x="pay">💵 Give money out</button><button class="btn alt" data-x="saving">🐷 Saving bonus</button></div>'
+        : '<div class="foot" style="margin-top:12px"><button class="btn alt" data-x="bonus">⭐ Bonus</button><button class="btn alt" data-x="pay">💵 Pay out</button></div>') +
       '<label class="f">Bible reading</label>' + U.chips('read', [['older', 'Big kid'], ['younger', 'Little kid']], ver) +
-      '<label class="f">How JFam looks for ' + esc(k.name) + '</label>' + U.chips('simple', [['0', 'Full, levels and coins'], ['1', 'Simple, pictures and stars']], sm ? '1' : '0') +
+      '<label class="f">How JFam looks for ' + esc(k.name) + '</label>' + U.chips('simple', [['0', E ? 'Full, levels and jars' : 'Full, levels and coins'], ['1', 'Simple, pictures and stars']], sm ? '1' : '0') +
+      '<div style="margin-top:16px">' + littleCard(k, true) + '</div>' +
       '<div class="sec" style="margin-top:18px"><h2>Today</h2></div>' + questList(k, true) +
-      '<div class="sec"><h2>History</h2></div><div class="card">' + (hist.length ? hist.slice(0, 60).map(function (h) { return '<div class="li"><div class="grow"><div class="txt">' + esc(h.t) + '</div><div class="mute small">' + esc(when(h.ts)) + '</div></div><b class="num">' + esc(h.c) + '</b></div>'; }).join('') : '<div class="empty">Nothing yet.</div>') + '</div>';
+      '<div class="sec"><h2>History</h2></div><div class="card">' + histRows(hist, 60) + '</div>';
     var v = U.sheet(k.name, body, {
       onChip: function (g, val) {
         if (g !== 'read' && g !== 'simple') return;
@@ -539,9 +665,12 @@
     });
     U.$('[data-x="bonus"]', v).onclick = function () { bonusSheet(id); };
     U.$('[data-x="pay"]', v).onclick = function () { paySheet(id); };
+    var sv = U.$('[data-x="saving"]', v); if (sv) sv.onclick = function () { savingSheet(id); };
     v.addEventListener('click', function (e) {
       var b = e.target.closest('[data-a="markdone"]'); if (b) { markDone(b.getAttribute('data-q'), b.getAttribute('data-m')); kidSheet(id); return; }
-      var r = e.target.closest('[data-a="reject"]'); if (r) { rejectSheet(r.getAttribute('data-e'), function () { kidSheet(id); }); }
+      var r = e.target.closest('[data-a="reject"]'); if (r) { rejectSheet(r.getAttribute('data-e'), function () { kidSheet(id); }); return; }
+      var al = e.target.closest('[data-a="addlittle"]'); if (al) { littleEdit(id, null); return; }
+      var el = e.target.closest('[data-a="editlittle"]'); if (el) { littleEdit(id, S.recs.little[el.getAttribute('data-v')]); }
     });
   }
   /* ================= Bible time screen ================= */
@@ -580,9 +709,12 @@
     var future = day > S.today, closed = !JF.planOpen(planAll(), S.today), locked = future || closed;
     function btn(what, ic, label, doneLabel, on, evs) {
       if (locked && !on) return '<div style="display:flex;flex-direction:column;gap:6px"><button class="ender' + (young ? ' big' : '') + '" disabled><span class="em" aria-hidden="true">' + ic + '</span>' + (future ? 'Opens on ' + esc(fmtDay(day, { weekday: 'short', day: 'numeric', month: 'short' })) : 'Plan finished') + '</button></div>';
-      var canUndo = on && evs.length && evs.every(function (e) { return JF.canUndo(e); });
-      return '<div style="display:flex;flex-direction:column;gap:6px"><button class="ender' + (young ? ' big' : '') + (on ? ' on' : '') + '" data-a="btap" data-w="' + what + '" data-d="' + esc(day) + '"' + (on ? ' disabled' : '') + '><span class="em" aria-hidden="true">' + ic + '</span>' + (on ? '✓ ' + doneLabel : label) + (on ? '<small>' + (what === 'read' ? '+' + JF.BIBLE_COINS.read : '+' + JF.BIBLE_COINS.pray) + (simple(me()) ? ' stars' : ' coins') + '</small>' : '') + '</button>' +
-        (canUndo ? '<button class="btn sm alt" data-a="bundo" data-e="' + evs.map(function (e) { return e.id; }).join(',') + '">↩︎ Undo</button>' : '') + '</div>';
+      // After two undos of the same thing on the same day it stays done.
+      var used = 0; kids.forEach(function (k) { used = Math.max(used, S.bibleUndos['dec2026|' + k.id + '|' + day + '|' + what] || 0); });
+      var spent = used >= JF.BIBLE_UNDOS;
+      var canUndo = on && !spent && evs.length && evs.every(function (e) { return JF.canUndo(e); });
+      return '<div style="display:flex;flex-direction:column;gap:6px"><button class="ender' + (young ? ' big' : '') + (on ? ' on' : '') + '" data-a="btap" data-w="' + what + '" data-d="' + esc(day) + '"' + (on ? ' disabled' : '') + '><span class="em" aria-hidden="true">' + ic + '</span>' + (on ? '✓ ' + doneLabel : label) + (on ? '<small>+' + JF.BIBLE_COINS[what] + (simple(me()) || econ() ? ' stars' : ' coins') + '</small>' : '') + '</button>' +
+        (canUndo ? '<button class="btn sm alt" data-a="bundo" data-e="' + evs.map(function (e) { return e.id; }).join(',') + '">↩︎ Undo</button>' : on && spent ? '<span class="small mute" style="text-align:center;font-weight:750">All set for today</span>' : '') + '</div>';
     }
     var readLabel = fam ? 'We read it' : young ? 'I listened' : 'I read it', readDone = fam ? 'We read it' : young ? 'I listened' : 'I read it';
     return '<div class="enders">' + btn('read', young ? '📖' : '📖', readLabel, readDone, allR, ids.read) + btn('pray', '🙏', fam ? 'We prayed' : 'I prayed', fam ? 'We prayed' : 'I prayed', allP, ids.pray) + '</div>' +
@@ -647,7 +779,7 @@
     });
     if (!n) return;
     U.chime(); U.confetti(60);
-    U.toast(fam ? 'Marked for ' + S.kids.map(function (k) { return k.name; }).join(' and ') + '. +' + c + ' ' + 'in all' : '+' + c + (simple(me()) ? ' stars!' : ' coins!'));
+    U.toast(fam ? 'Marked for ' + S.kids.map(function (k) { return k.name; }).join(' and ') + '. +' + c + (econ() ? ' stars' : '') + ' in all' : '+' + c + (simple(me()) || econ() ? ' stars!' : ' coins!'));
     afterUndo();
     setTimeout(function () { var b = U.$('.ender.on .em'); if (b) b.classList.add('pop2'); }, 30);
     var fresh = JF.build(ST.log), ids = fam ? S.kids : [me()];
@@ -655,6 +787,7 @@
     if (both) setTimeout(function () { if (!U.$('.cele')) U.celebrate('🌟', 'Bible time done!', fam ? 'You read and prayed together today.' : 'You read and prayed today. Well done!'); }, 700);
   }
   function bonusSheet(id) {
+    if (econ()) { bonusSheet2(id); return; }
     var v = U.sheet('Bonus for ' + name(id), '<label class="f">Coins</label>' + U.chips('amt', [[5, '+5'], [10, '+10'], [20, '+20'], [50, '+50'], [100, '+100'], [-10, '−10'], [-20, '−20']], 10) +
       '<label class="f">Or type an amount</label><input type="number" name="amt" inputmode="numeric" placeholder="e.g. 25 or -5"><label class="f">What for</label><input type="text" name="why" placeholder="e.g. Helped Mum without being asked"><div class="foot"><button class="btn" data-x="save">Give</button></div>');
     U.$('[data-x="save"]', v).onclick = function () {
@@ -667,6 +800,7 @@
     };
   }
   function paySheet(id) {
+    if (econ()) { cashSheet(id); return; }
     var st = JF.build(ST.log).stats[id];
     if (st.coins <= 0) { U.toast(name(id) + ' has no coins to pay out yet.', true); return; }
     var v = U.sheet('Pay out to ' + name(id), '<p class="mute" style="font-weight:650;margin-top:0">Give the money in real life, then record it here. ' + esc(name(id)) + ' has ' + st.coins + ' coins (' + esc(JF.rp(st.rp)) + ').</p><label class="f">Coins to pay out</label><input type="number" name="c" inputmode="numeric" value="' + st.coins + '"><p class="small mute" id="rpv" style="font-weight:700"></p><div class="foot"><button class="btn" data-x="save">Record payout</button></div>');
@@ -683,26 +817,136 @@
     };
   }
 
+  // Money system: a bonus is stars (for the shop and levels) or money (into Unsorted, the kid divides it).
+  function bonusSheet2(id) {
+    var RPS = [1000, 2000, 5000, 10000];
+    var v = U.sheet('Bonus for ' + name(id), U.chips('cur', [['star', '⭐ Stars'], ['money', '💵 Money']], 'star') +
+      '<div id="bs"><label class="f">Stars</label>' + U.chips('amt', [[5, '+5'], [10, '+10'], [20, '+20'], [50, '+50'], [100, '+100'], [-10, '−10'], [-20, '−20']], 10) +
+      '<label class="f">Or type an amount</label><input type="number" name="amt" inputmode="numeric" placeholder="e.g. 25 or -5"></div>' +
+      '<div id="bm" class="hidden"><label class="f">Money</label>' + U.chips('rp', RPS.map(function (r) { return [r, esc(JF.rp(r))]; }), 2000) +
+      '<label class="f">Or type an amount (Rp)</label><input type="number" name="rp" inputmode="numeric" placeholder="e.g. 3000"><p class="small mute" style="font-weight:650;margin:6px 0 0">It goes in as money to divide into the jars.</p></div>' +
+      '<label class="f">What for</label><input type="text" name="why" placeholder="e.g. Helped Mum without being asked"><div class="foot"><button class="btn" data-x="save">Give</button></div>', {
+      onChip: function (g, val, root) { if (g === 'cur') { U.$('#bs', root).classList.toggle('hidden', val !== 'star'); U.$('#bm', root).classList.toggle('hidden', val !== 'money'); } }
+    });
+    U.$('[data-x="save"]', v).onclick = function () {
+      var cur = U.readChips(v, 'cur')[0] || 'star', why = U.val(v, 'why'), st = JF.build(ST.log).stats[id];
+      if (cur === 'star') {
+        var n = Math.round(Number(U.val(v, 'amt')) || Number(U.readChips(v, 'amt')[0]) || 0);
+        if (!n) { U.toast('Pick an amount first.', true); return; }
+        if (n < 0 && st.stars + n < 0) { U.toast(name(id) + ' only has ' + st.stars + ' stars, so ' + (-n) + ' cannot be taken back.', true); return; }
+        ST.add('bonus', { m: id, c: n, cur: 'star', why: why });
+        U.closeSheet(); U.toast((n > 0 ? '+' : '') + n + ' stars for ' + name(id)); U.chime();
+        return;
+      }
+      var rp = Math.round(Number(U.val(v, 'rp')) || Number(U.readChips(v, 'rp')[0]) || 0), c = Math.floor(rp / S.coinRp);
+      if (c <= 0) { U.toast('Type at least ' + JF.rp(S.coinRp) + '.', true); return; }
+      ST.add('bonus', { m: id, c: c, cur: 'money', why: why });
+      U.closeSheet(); U.toast('+' + JF.rp(c * S.coinRp) + ' for ' + name(id) + ' to divide'); U.chime();
+    };
+  }
+  // Money system: a parent hands real money out of one jar. Give is the offering for Sunday school.
+  function cashSheet(id) {
+    var st = JF.build(ST.log).stats[id], j = st.jars;
+    if (j.give + j.save + j.spend <= 0) { U.toast(name(id) + ' has no money in the jars yet.' + (j.unsorted ? ' ' + JF.rp(j.unsorted * S.coinRp) + ' still needs dividing first.' : ''), true); return; }
+    var first = j.give > 0 ? 'give' : j.spend > 0 ? 'spend' : 'save';
+    var v = U.sheet('Give money out', '<p class="mute" style="font-weight:650;margin-top:0">Give the money in real life, then record it here.</p><label class="f">From which jar</label>' +
+      U.chips('jar', ['give', 'save', 'spend'].map(function (k) { return [k, JAR[k][0] + ' ' + JAR[k][1] + ' · ' + esc(rpOf(j[k]))]; }), first) +
+      '<p class="small" id="jl" style="font-weight:750;margin:10px 0 0"></p><label class="f">How much (Rp)</label><input type="number" name="rp" inputmode="numeric"><div class="foot"><button class="btn" data-x="save">Record it</button></div>', {
+      onChip: function (g, val, root) { if (g === 'jar') pick(val, root); }
+    });
+    function pick(k, root) {
+      U.$('[name="rp"]', root).value = j[k] * S.coinRp;
+      U.$('#jl', root).textContent = k === 'give' ? '💝 Offering for Sunday school' : k === 'save' ? '🐷 Taking money out of savings' : '🛍️ Money to spend';
+    }
+    pick(first, v);
+    U.$('[data-x="save"]', v).onclick = function () {
+      var jar = U.readChips(v, 'jar')[0], c = Math.floor((Number(U.val(v, 'rp')) || 0) / S.coinRp);
+      var err = JF.cashCheck(JF.build(ST.log).stats[id], jar, c, S.coinRp); // look again right before saving
+      if (err) { U.toast(err, true); return; }
+      ST.add('cash', { m: id, c: c, rp: c * S.coinRp, jar: jar, why: jar === 'give' ? 'Offering for Sunday school' : '' });
+      U.closeSheet(); U.toast(jar === 'give' ? 'Recorded ' + JF.rp(c * S.coinRp) + ' as offering for Sunday school' : 'Recorded ' + JF.rp(c * S.coinRp) + ' from the ' + JF.JAR_NAMES[jar] + ' jar');
+    };
+  }
+  // Money system: parents reward saving with money straight into the Save jar.
+  function savingSheet(id) {
+    var st = JF.build(ST.log).stats[id], ten = Math.ceil(st.jars.save * 0.1);
+    var v = U.sheet('Saving bonus for ' + name(id), '<p class="mute" style="font-weight:650;margin-top:0">This goes straight into the Save jar. There is ' + esc(rpOf(st.jars.save)) + ' in it now.</p>' +
+      (ten > 0 ? U.chips('ten', [['1', '10% of Save jar · ' + esc(rpOf(ten))]], '1') : '') +
+      '<label class="f">' + (ten > 0 ? 'Or type an amount (Rp)' : 'How much (Rp)') + '</label><input type="number" name="rp" inputmode="numeric" placeholder="e.g. 5000"><div class="foot"><button class="btn" data-x="save">Add to Save</button></div>');
+    U.$('[data-x="save"]', v).onclick = function () {
+      var typed = Number(U.val(v, 'rp')) || 0, c = typed ? Math.floor(typed / S.coinRp) : U.readChips(v, 'ten').length ? ten : 0;
+      if (c <= 0) { U.toast('Type at least ' + JF.rp(S.coinRp) + '.', true); return; }
+      ST.add('bonus', { m: id, c: c, cur: 'money', jar: 'save', why: 'Saving bonus' });
+      U.closeSheet(); U.toast('+' + JF.rp(c * S.coinRp) + ' in ' + name(id) + '\'s Save jar'); U.chime();
+    };
+  }
+  // The kid divides all money that is not divided yet. Simple mode uses the family split, no nudging.
+  function divideSheet(mid) {
+    var kid = S.byId[mid], st = JF.build(ST.log).stats[mid], m0 = st.jars.unsorted;
+    if (!kid) return;
+    if (m0 <= 0) { U.toast('There is no money to divide right now.', true); return; }
+    var sm = simple(kid), p = JF.splitMoney(m0, S.split), min = JF.giveMin(m0), step = Math.max(1, Math.round(1000 / S.coinRp));
+    function cell(k) {
+      var btns = sm ? '' : '<div class="nudge"><button type="button" class="iconbtn" data-n="' + k + '-" aria-label="Less in ' + JAR[k][1] + '">−</button><button type="button" class="iconbtn" data-n="' + k + '+" aria-label="More in ' + JAR[k][1] + '">＋</button></div>';
+      return '<div class="jar ' + k + '"><div class="jic" style="--f:' + Math.round(p[k] / Math.max(1, m0) * 100) + '%"><span aria-hidden="true">' + JAR[k][0] + '</span></div><b class="num">' + esc(rpOf(p[k])) + '</b><span>' + JAR[k][1] + '</span>' + btns + '</div>';
+    }
+    function body() {
+      return '<p style="font-weight:750;margin:0 0 12px;text-align:center">You have ' + esc(rpOf(m0)) + ' to divide.</p><div class="jars' + (sm ? ' big' : '') + '">' + cell('give') + cell('save') + cell('spend') + '</div>' +
+        '<p class="small mute" style="text-align:center;font-weight:700;margin:12px 0 0">Give first, then save, then spend.</p>' +
+        '<div class="foot"><button class="btn alt" data-close>Not now</button><button class="btn" data-x="ok">Divide it 🫙</button></div>';
+    }
+    var v = U.sheet('Divide my money', body());
+    // Moves money between jars. Give never goes below 10%, nothing goes below zero.
+    function move(from, to) {
+      var have = from === 'give' ? p.give - min : p[from], a = Math.min(step, have);
+      if (a <= 0) return false;
+      p[from] -= a; p[to] += a; return true;
+    }
+    v.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-n]');
+      if (b) {
+        var n = b.getAttribute('data-n'), k = n.slice(0, -1), up = n.slice(-1) === '+', ok;
+        if (k === 'spend') ok = up ? (move('save', 'spend') || move('give', 'spend')) : move('spend', 'save');
+        else ok = up ? move('spend', k) : move(k, 'spend');
+        if (!ok) U.toast(k === 'give' && !up ? 'Give needs at least 10%.' : 'That jar cannot change any more that way.', true);
+        U.$('.bd', v).innerHTML = body(); U.chime('soft');
+        return;
+      }
+      if (!e.target.closest('[data-x="ok"]')) return;
+      var fresh = JF.build(ST.log).stats[mid].jars.unsorted; // look again: a sync may have changed it
+      if (fresh !== m0) { U.closeSheet(); U.toast('Your money changed just now. Have another look.', true); return; }
+      var err = JF.jarCheck(m0, p);
+      if (err) { U.toast(err, true); return; }
+      ST.add('jar', { m: mid, give: p.give, save: p.save, spend: p.spend });
+      U.closeSheet(); V.jarAnim = mid; render(); setTimeout(function () { V.jarAnim = ''; }, 1500);
+      U.celebrate('🫙', 'Money divided!', 'Give first, then save, then spend. Well done!');
+    });
+  }
   /* ================= quests actions ================= */
   // Quests count at once. A parent can say "Not yet" afterwards.
   function markDone(qid, mid, extra) {
     var q = S.recs.quest[qid], m = S.byId[mid]; if (!q || !m) return null;
-    var d = { q: qid, m: mid, day: S.today, c: Number(q.c) || 0, title: q.title, emoji: q.emoji || '' };
+    var d = { q: qid, m: mid, day: S.today, c: Number(q.c) || 0, kind: JF.questKind(q), title: q.title, emoji: q.emoji || '' };
     if (extra) for (var k in extra) d[k] = extra[k];
     return ST.add('done', d);
   }
   function finishQuest(q, extra) {
     var m = me(); if (!markDone(q.id, m.id, extra)) return;
     U.chime(); U.confetti(40);
-    U.toast('Nice! +' + (Number(q.c) || 0) + (simple(m) ? ' stars' : ' coins'));
+    var c = Number(q.c) || 0;
+    U.toast(!econ() ? 'Nice! +' + c + (simple(m) ? ' stars' : ' coins') : JF.questKind(q) === 'job' ? 'Nice! +' + rpOf(c) + ' and +' + JF.JOB_STARS + ' stars' : 'Nice! +' + JF.doneStars('duty', c) + ' stars');
     tapAnim('#q-' + q.id); afterUndo();
+  }
+  function lockToast(q, w) {
+    U.toast(w.state === 'late' ? (JF.part(q.part) === 'morning' ? 'Morning quests close at 12 pm. Try again tomorrow morning.' : 'This one is closed for today.') : 'This one opens at ' + JF.hourLabel(w.opens) + '. Come back then!');
   }
   // "Thank You, Jesus, for..." after Pray before bed, and "Who did you help?" after Help someone. Both can be skipped.
   function askSheet(q, kind) {
     var m = me(), sm = simple(m);
     if (kind === 'thanks') {
-      var v = U.sheet('Thank You, Jesus, for…', '<p class="mute" style="font-weight:650;margin:0">Tap what you are thankful for.</p><div class="thanks" data-group="thanks" data-multi>' + JF.THANKS.map(function (t) {
-        return '<button type="button" data-chip="' + t[0] + '"><span class="em" aria-hidden="true">' + t[1] + '</span>' + esc(t[2]) + '</button>';
+      var opts = JF.THANKS.map(function (t) { return [t[0], t[1], t[2]]; }).concat(JF.littlesOf(S, m.id).map(function (l) { return ['l:' + l.id, l.emoji || '🧸', l.name]; }));
+      var v = U.sheet('Thank You, Jesus, for…', '<p class="mute" style="font-weight:650;margin:0">Tap what you are thankful for.</p><div class="thanks" data-group="thanks" data-multi>' + opts.map(function (t) {
+        return '<button type="button" data-chip="' + esc(t[0]) + '"><span class="em" aria-hidden="true">' + esc(t[1]) + '</span>' + esc(t[2]) + '</button>';
       }).join('') + '<button type="button" data-chip="other"><span class="em" aria-hidden="true">✏️</span>something else</button></div>' +
         '<div id="oth" class="hidden"><input type="text" name="text" maxlength="80" placeholder="Thank You, Jesus, for…" aria-label="Something else you are thankful for"></div>' +
         '<div class="foot"><button class="btn alt" data-x="skip">Skip</button><button class="btn" data-x="amen">Amen 🙏</button></div>', {
@@ -715,6 +959,19 @@
         U.closeSheet(); finishQuest(q, ex);
       };
       U.$('[data-x="skip"]', v).onclick = function () { U.closeSheet(); finishQuest(q, {}); };
+    } else if (kind === 'little') {
+      // Only this kid's own little ones, so nobody can take care of someone else's.
+      var ls = JF.littlesOf(S, m.id);
+      if (!ls.length) { U.toast('Add a little one first, on the My little ones card.', true); return; }
+      var lv = U.sheet('My little ones', '<p class="mute" style="font-weight:650;margin:0 0 6px">What did you do for them today?</p>' + ls.map(function (l) {
+        return '<div class="lcare"><div class="row" style="margin:12px 0 6px"><span style="font-size:32px" aria-hidden="true">' + esc(l.emoji || '🧸') + '</span><b style="font-size:18px">' + esc(l.name) + '</b></div>' +
+          U.chips('l-' + l.id, JF.LITTLE_DO.map(function (a) { return [a[0], a[1] + ' ' + a[2]]; }), [], true) + '</div>';
+      }).join('') + '<div class="foot"><button class="btn" data-x="ok">Done 🧸</button></div>');
+      U.$('[data-x="ok"]', lv).onclick = function () {
+        var list = ls.map(function (l) { return { id: l.id, did: U.readChips(lv, 'l-' + l.id) }; }).filter(function (x) { return x.did.length; });
+        if (!list.length) { U.toast('Tap what you did for at least one of them.', true); return; }
+        U.closeSheet(); finishQuest(q, { little: list });
+      };
     } else {
       var h = U.sheet('Who did you help?', '<p class="mute" style="font-weight:650;margin:0 0 4px">You can leave this empty.</p><input type="text" name="text" maxlength="100" placeholder="e.g. I carried the bags for Grandma" aria-label="Who did you help?" autofocus>' +
         '<div class="foot"><button class="btn alt" data-x="skip">Skip</button><button class="btn" data-x="ok">Done 🤝</button></div>');
@@ -725,9 +982,51 @@
   // A parent says "Not yet" to a done quest. The coins go back and the quest is back on the kid's list.
   function rejectSheet(eid, after) {
     var e = S.dones.filter(function (x) { return x.id === eid; })[0]; if (!e) return;
-    var v = U.sheet('Not yet', '<p class="mute" style="font-weight:650;margin-top:0">' + esc(name(e.d.m)) + ' loses the coins for "' + esc(e.d.title) + '" and sees it again on the list. They cannot undo this.</p>' + U.chips('why', [['Not finished yet', 'Not finished yet'], ['Please do it properly', 'Please do it properly'], ['Not today', 'Not today']], 'Not finished yet') +
+    var v = U.sheet('Not yet', '<p class="mute" style="font-weight:650;margin-top:0">' + esc(name(e.d.m)) + ' loses ' + (econ() ? 'what they got' : 'the coins') + ' for "' + esc(e.d.title) + '" and sees it again on the list. They cannot undo this.</p>' + U.chips('why', [['Not finished yet', 'Not finished yet'], ['Please do it properly', 'Please do it properly'], ['Not today', 'Not today']], 'Not finished yet') +
       '<label class="f">Or write your own</label><input type="text" name="why" placeholder="Optional"><div class="foot"><button class="btn" data-x="save">Send it back</button></div>');
     U.$('[data-x="save"]', v).onclick = function () { ST.add('rev', { e: eid, ok: 0, why: U.val(v, 'why') || U.readChips(v, 'why')[0] || 'Not yet' }); U.closeSheet(); if (after) after(); };
+  }
+
+  // Kids add, rename and remove their own little ones. Parents can change anyone's.
+  function littleEdit(mid, l) {
+    var owner = S.byId[mid], isNew = !l;
+    if (!owner) return;
+    if (!isParent() && ST.me !== mid) { U.toast('Only ' + owner.name + ' can change these.', true); return; }
+    l = l || { m: mid, emoji: '🧸' };
+    var v = U.sheet(isNew ? 'New little one' : l.name, '<label class="f">Name</label><input type="text" name="name" maxlength="24" value="' + esc(l.name || '') + '" placeholder="e.g. Bun"' + (isNew ? ' autofocus' : '') + '>' +
+      '<label class="f">Who is it</label>' + U.emojis('emoji', LITTLE_EMO, l.emoji) +
+      '<div class="foot">' + (isNew ? '' : '<button class="btn no" data-x="del">Remove</button>') + '<button class="btn" data-x="save">' + (isNew ? 'Add' : 'Save') + '</button></div>');
+    U.$('[data-x="save"]', v).onclick = function () {
+      var n = JF.clean(U.val(v, 'name'), 24); if (!n) { U.toast('Give your little one a name.', true); return; }
+      var o = copy(l); o.id = l.id || JF.uid('l'); o.m = mid; o.name = n; o.emoji = U.readChips(v, 'emoji')[0] || '🧸';
+      ST.rec('little', o); U.closeSheet(); U.toast(isNew ? n + ' is here! 🧸' : 'Saved');
+    };
+    var d = U.$('[data-x="del"]', v);
+    if (d) d.onclick = function () { U.confirm('Remove ' + l.name + '?', l.name + ' leaves the list.', 'Remove', function () { var o = copy(l); o.del = 1; ST.rec('little', o); }); };
+  }
+  function jarSetSheet() {
+    var sp = S.split;
+    var v = U.sheet('Money jars', '<p class="mute" style="font-weight:650;margin-top:0">How new money is split when a child divides it. Give is always at least 10%. Spend gets the rest. Older kids can still move a little between jars.</p>' +
+      '<label class="f">💝 Give</label>' + U.chips('g', [[10, '10%'], [15, '15%'], [20, '20%']], sp.give) +
+      '<label class="f">🐷 Save</label>' + U.chips('s', [[10, '10%'], [20, '20%'], [30, '30%'], [40, '40%'], [50, '50%']], sp.save) +
+      '<p class="small" id="spl" style="font-weight:750;margin:12px 0 0"></p><div class="foot"><button class="btn" data-x="save">Save</button></div>', {
+      onChip: function (g, val, root) { upd(root); }
+    });
+    function upd(root) { var g = Number(U.readChips(root, 'g')[0]) || 10, sv = Number(U.readChips(root, 's')[0]) || 0; U.$('#spl', root).textContent = g + sv > 100 ? 'That is more than 100%.' : '🛍️ Spend gets ' + (100 - g - sv) + '%'; }
+    upd(v);
+    U.$('[data-x="save"]', v).onclick = function () {
+      var g = Number(U.readChips(v, 'g')[0]) || 10, sv = Number(U.readChips(v, 's')[0]) || 0;
+      if (g + sv > 100) { U.toast('Give and Save together cannot be more than 100%.', true); return; }
+      var o = copy(S.set); o.id = 'main'; o.jarGive = g; o.jarSave = sv; o.jarSpend = 100 - g - sv; ST.rec('set', o); U.closeSheet(); U.toast('Saved');
+    };
+  }
+  function econOn() {
+    U.confirm('Switch on the new money system?', 'Duties give stars, jobs pay money, and money goes into Give, Save and Spend jars. The coins the kids have now become money they divide into jars. Shop prices become stars, so check them after.', 'Switch on', function () {
+      var o = copy(S.set); o.id = 'main'; o.econFrom = Date.now();
+      if (o.jarGive == null) { o.jarGive = 10; o.jarSave = 30; o.jarSpend = 60; }
+      ST.rec('set', o); U.toast('The new money system is on');
+      setTimeout(questsSheet, 600);
+    });
   }
 
   /* ================= agenda ================= */
@@ -840,39 +1139,40 @@
   function shopView() {
     var m = me();
     if (isParent()) {
-      var wallets = S.kids.map(function (k) { var st = S.stats[k.id]; return '<div class="card wallet">' + av(k, 'lg') + '<div class="grow"><h3>' + esc(k.name) + '</h3><div class="mute small num">' + esc(JF.rp(st.rp)) + ' · ' + st.coins + ' coins</div></div><button class="btn sm alt" data-a="kid" data-v="' + esc(k.id) + '">Open</button></div>'; }).join('');
+      var wallets = S.kids.map(function (k) { var st = S.stats[k.id]; return '<div class="card wallet">' + av(k, 'lg') + '<div class="grow"><h3>' + esc(k.name) + '</h3><div class="mute small num">' + (econ() ? '⭐ ' + st.stars + ' stars · ' + esc(rpOf(st.coins)) + ' in jars' : esc(JF.rp(st.rp)) + ' · ' + st.coins + ' coins') + '</div></div><button class="btn sm alt" data-a="kid" data-v="' + esc(k.id) + '">Open</button></div>'; }).join('');
       var all = S.rewards.map(function (r) {
-        return '<button class="prize' + (r.on === 0 ? ' locked' : '') + '" data-a="editreward" data-v="' + esc(r.id) + '"><div class="em">' + esc(r.emoji || '🎁') + '</div><div class="t">' + esc(r.title) + '</div><div class="row">' + coin(r.c) + '<span class="mute small num">' + esc(JF.rp(r.c * S.coinRp)) + '</span></div>' + (r.on === 0 ? '<span class="tag">Hidden</span>' : '') + '</button>';
+        return '<button class="prize' + (r.on === 0 ? ' locked' : '') + '" data-a="editreward" data-v="' + esc(r.id) + '"><div class="em">' + esc(r.emoji || '🎁') + '</div><div class="t">' + esc(r.title) + '</div><div class="row">' + (econ() ? stars(r.c) : coin(r.c) + '<span class="mute small num">' + esc(JF.rp(r.c * S.coinRp)) + '</span>') + '</div>' + (r.on === 0 ? '<span class="tag">Hidden</span>' : '') + '</button>';
       }).join('');
       return '<button class="link pri-text" data-a="tab" data-v="family" style="font-weight:800;min-height:44px;margin-bottom:6px">‹ Family</button><div class="grid2"><div><div class="sec" style="margin-top:6px"><h2>Rewards in the shop</h2><button class="link" data-a="addreward">Add</button></div><div class="shop">' + all + '</div></div><div><div class="sec" style="margin-top:6px"><h2>Wallets</h2></div>' + wallets +
-        '<div class="card"><div class="row"><span style="font-size:28px">🪙</span><div class="grow"><b>1 coin = ' + esc(JF.rp(S.coinRp)) + '</b><div class="mute small">Change it in Family, Settings.</div></div></div></div></div></div>';
+        (econ() ? '<div class="card"><div class="row"><span style="font-size:28px">⭐</span><div class="grow"><b>Rewards cost stars</b><div class="mute small">Money stays in the jars. Open a child to give money out.</div></div></div></div></div></div>'
+          : '<div class="card"><div class="row"><span style="font-size:28px">🪙</span><div class="grow"><b>1 coin = ' + esc(JF.rp(S.coinRp)) + '</b><div class="mute small">Change it in Family, Settings.</div></div></div></div></div></div>');
     }
-    var st = S.stats[m.id], sm = simple(m), unit = sm ? 'star' : 'coin';
-    var wallet = '<div class="hero" style="--c:' + col(m) + '"><div class="wallet"><div style="font-size:46px">👛</div><div class="grow"><div class="lvl">My wallet</div><div class="big num">' + (sm ? '⭐ ' : '🪙 ') + st.coins + '</div><div class="xp">' + (sm ? 'stars to spend' : 'coins to spend') + '</div></div></div></div>';
+    var st = S.stats[m.id], sm = simple(m), have = bal(st), starry = sm || econ();
+    var wallet = '<div class="hero" style="--c:' + col(m) + '"><div class="wallet"><div style="font-size:46px">' + (econ() ? '⭐' : '👛') + '</div><div class="grow"><div class="lvl">' + (econ() ? 'My stars' : 'My wallet') + '</div><div class="big num">' + (starry ? '⭐ ' : '🪙 ') + have + '</div><div class="xp">' + (starry ? 'stars to spend' : 'coins to spend') + '</div></div></div></div>';
     var rs = S.rewards.filter(function (r) { return r.on !== 0; }), nxt = nextReward(st);
     var prizes = rs.map(function (r) {
-      var c = Number(r.c) || 0, can = st.coins >= c, more = c - st.coins, isNext = nxt && nxt.id === r.id;
-      var cost = sm ? stars(c) : coin(c);
-      var prog = can ? '' : (sm ? stickerRow(st.coins / c) : '<div class="bar prog"><i style="width:' + (Math.min(1, st.coins / c) * 100).toFixed(1) + '%"></i></div>');
+      var c = Number(r.c) || 0, can = have >= c, more = c - have, isNext = nxt && nxt.id === r.id;
+      var price = cost(c, m);
+      var prog = can ? '' : (sm ? stickerRow(have / c) : '<div class="bar prog"><i style="width:' + (Math.min(1, have / c) * 100).toFixed(1) + '%"></i></div>');
       var moreTxt = can ? '' : '<div class="more num">' + more + ' more' + (isNext ? '!' : '') + '</div>';
-      return '<div class="prize' + (isNext ? ' next' : '') + '"><div class="em">' + esc(r.emoji || '🎁') + '</div><div class="grow" style="display:flex;flex-direction:column;gap:8px;flex:1;width:100%">' + (isNext ? '<div class="sub">Next up</div>' : '') + '<div class="t">' + esc(kidText(r.title)) + '</div>' + cost + prog + moreTxt +
+      return '<div class="prize' + (isNext ? ' next' : '') + '"><div class="em">' + esc(r.emoji || '🎁') + '</div><div class="grow" style="display:flex;flex-direction:column;gap:8px;flex:1;width:100%">' + (isNext ? '<div class="sub">Next up</div>' : '') + '<div class="t">' + esc(kidText(r.title)) + '</div>' + price + prog + moreTxt +
         (can ? '<button class="btn sm" data-a="buy" data-v="' + esc(r.id) + '">Get it</button>' : '') + '</div></div>';
     }).join('');
     var mine = S.buys.filter(function (e) { return e.d.m === m.id; }).slice(-8).reverse();
     var treats = mine.length ? '<div class="sec"><h2>My treats</h2></div><div class="card">' + mine.map(function (e) {
       return '<div class="li"><span style="font-size:24px">' + esc(e.d.emoji || '🎁') + '</span><div class="grow"><div class="txt">' + esc(kidText(e.d.title)) + '</div><div class="mute small">' + esc(when(e.ts)) + '</div></div><span class="tag ' + (e.st === 'given' ? 'ok' : e.st === 'waiting' ? 'wait' : 'no') + '">' + (e.st === 'given' ? '✓ Got it' : e.st === 'waiting' ? '⏳ Coming' : 'Refunded') + '</span></div>';
     }).join('') + '</div>' : '';
-    return '<div class="grid2"><div>' + wallet + '<div class="sec"><h2>Pick a reward</h2></div><div class="shop">' + (prizes || '<div class="card"><div class="empty">The shop is empty. Ask a parent to add rewards.</div></div>') + '</div></div><div>' + goalCard(m) + treats + '</div></div>';
+    return '<div class="grid2"><div>' + wallet + '<div class="sec"><h2>Pick a reward</h2></div><div class="shop">' + (prizes || '<div class="card"><div class="empty">The shop is empty. Ask a parent to add rewards.</div></div>') + '</div></div><div>' + (econ() ? jarsCard(m) : '') + goalCard(m) + treats + '</div></div>';
   }
   function rewardSheet(r) {
     var isNew = !r; r = r || { c: 50, emoji: '🎁', on: 1 };
     var v = U.sheet(isNew ? 'New reward' : 'Edit reward', '<label class="f">Reward</label><input type="text" name="title" value="' + esc(r.title || '') + '" placeholder="e.g. Pick Saturday breakfast"' + (isNew ? ' autofocus' : '') + '>' +
       '<label class="f">Icon</label>' + U.emojis('emoji', REWARD_EMO, r.emoji) +
-      '<label class="f">Price in coins</label><input type="number" name="c" inputmode="numeric" value="' + esc(r.c) + '"><p class="small mute" id="rpv" style="font-weight:700;margin:6px 0 0"></p>' +
+      '<label class="f">' + (econ() ? 'Price in stars' : 'Price in coins') + '</label><input type="number" name="c" inputmode="numeric" value="' + esc(r.c) + '"><p class="small mute" id="rpv" style="font-weight:700;margin:6px 0 0"></p>' +
       '<label class="f">In the shop</label>' + U.chips('on', [['1', 'Showing'], ['0', 'Hidden']], r.on === 0 ? '0' : '1') +
       '<div class="foot">' + (isNew ? '' : '<button class="btn no" data-x="del">Delete</button>') + '<button class="btn" data-x="save">Save</button></div>');
     var inp = U.$('[name="c"]', v), out = U.$('#rpv', v);
-    function upd() { out.textContent = 'Worth ' + JF.rp((Number(inp.value) || 0) * S.coinRp); }
+    function upd() { out.textContent = econ() ? 'A day of duties and Bible time is about 40 to 50 stars.' : 'Worth ' + JF.rp((Number(inp.value) || 0) * S.coinRp); }
     inp.oninput = upd; upd();
     U.$('[data-x="save"]', v).onclick = function () {
       var t = U.val(v, 'title'), c = Math.round(Number(inp.value) || 0);
@@ -886,10 +1186,10 @@
     var g = S.stats[mid].goal, isNew = !g; g = g || { m: mid, emoji: '🧱' };
     var v = U.sheet('Savings goal', '<label class="f">I\'m saving for</label><input type="text" name="title" value="' + esc(g.title || '') + '" placeholder="e.g. New LEGO set"' + (isNew ? ' autofocus' : '') + '>' +
       '<label class="f">Icon</label>' + U.emojis('emoji', ['🧱', '🎮', '⚽', '🚲', '🎧', '📚', '🧸', '🎨', '🛹', '🎹', '👟', '🎁'], g.emoji) +
-      (isParent() ? '<label class="f">How much does it cost (Rp)</label><input type="number" name="rp" inputmode="numeric" value="' + esc(g.rp || '') + '" placeholder="e.g. 450000">' : '<label class="f">How many coins does it cost</label><input type="number" name="coins" inputmode="numeric" value="' + esc(g.rp ? Math.ceil(g.rp / S.coinRp) : '') + '" placeholder="e.g. 200">') +
+      (isParent() || econ() ? '<label class="f">How much does it cost (Rp)</label><input type="number" name="rp" inputmode="numeric" value="' + esc(g.rp || '') + '" placeholder="e.g. 450000">' : '<label class="f">How many coins does it cost</label><input type="number" name="coins" inputmode="numeric" value="' + esc(g.rp ? Math.ceil(g.rp / S.coinRp) : '') + '" placeholder="e.g. 200">') +
       '<div class="foot">' + (isNew ? '' : '<button class="btn no" data-x="del">Remove</button>') + '<button class="btn" data-x="save">Save</button></div>');
     U.$('[data-x="save"]', v).onclick = function () {
-      var t = U.val(v, 'title'), rp = isParent() ? Math.round(Number(U.val(v, 'rp')) || 0) : Math.round((Number(U.val(v, 'coins')) || 0) * S.coinRp);
+      var t = U.val(v, 'title'), rp = isParent() || econ() ? Math.round(Number(U.val(v, 'rp')) || 0) : Math.round((Number(U.val(v, 'coins')) || 0) * S.coinRp);
       if (!t || rp <= 0) { U.toast('Write what it is and how much it costs.', true); return; }
       var o = copy(g); o.id = g.id || JF.uid('g'); o.m = mid; o.title = t; o.rp = rp; o.emoji = U.readChips(v, 'emoji')[0] || '🐷';
       ST.rec('goal', o); U.closeSheet(); U.toast('Goal set. You can do it!');
@@ -912,9 +1212,11 @@
       return '<button class="setrow"' + (par || m.id === ST.me ? ' data-a="member" data-v="' + esc(m.id) + '"' : '') + '>' + av(m) + '<span class="grow">' + esc(m.name) + '<div class="mute small">' + (m.role === 'parent' ? 'Parent' + (m.pin ? ' · PIN on' : ' · no PIN yet') : 'Level ' + S.stats[m.id].lv.lvl + ' ' + esc(S.stats[m.id].lv.title)) + '</div></span>' + (par || m.id === ST.me ? '<span class="go">›</span>' : '') + '</button>';
     }).join('') + '</div>';
     var tools = par ? '<div class="sec"><h2>Parent tools</h2></div><div class="card">' +
-      '<button class="setrow" data-a="quests"><span class="ic">🗺️</span><span class="grow">Quests</span><span class="mute small">' + S.quests.length + '</span><span class="go">›</span></button>' +
+      '<button class="setrow" data-a="quests"><span class="ic">🗺️</span><span class="grow">' + (econ() ? 'Duties and jobs' : 'Quests') + '</span><span class="mute small">' + S.quests.length + '</span><span class="go">›</span></button>' +
       '<button class="setrow" data-a="tab" data-v="shop"><span class="ic">🎁</span><span class="grow">Rewards and wallets</span><span class="go">›</span></button>' +
       '<button class="setrow" data-a="fgoal"><span class="ic">🍿</span><span class="grow">Family team goal</span><span class="go">›</span></button>' +
+      (econ() ? '<button class="setrow" data-a="jarset"><span class="ic">🫙</span><span class="grow">Money jars</span><span class="mute small num">' + S.split.give + ' · ' + S.split.save + ' · ' + S.split.spend + '</span><span class="go">›</span></button>'
+        : '<button class="setrow" data-a="econon"><span class="ic">💵</span><span class="grow">Switch on the new money system</span><span class="go">›</span></button>') +
       '<button class="setrow" data-a="coinval"><span class="ic">🪙</span><span class="grow">Coin value</span><span class="mute small num">' + esc(JF.rp(S.coinRp)) + '</span><span class="go">›</span></button>' +
       '<button class="setrow" data-a="link"><span class="ic">📲</span><span class="grow">Share a setup link</span><span class="go">›</span></button>' +
       '<button class="setrow" data-a="setowner"><span class="ic">📱</span><span class="grow">Set this phone up for…</span><span class="mute small">' + esc(ownerMember() ? ownerMember().name : 'Nobody') + '</span><span class="go">›</span></button>' +
@@ -947,34 +1249,44 @@
   function questsSheet() {
     var groups = { morning: [], day: [], evening: [] };
     S.quests.forEach(function (q) { groups[JF.part(q.part)].push(q); });
-    var body = '<p class="mute" style="font-weight:650;margin-top:0">Tap a quest to change it. 1 coin = ' + esc(JF.rp(S.coinRp)) + '.</p><button class="btn wide" data-x="add">＋ New quest</button>';
+    var body = '<p class="mute" style="font-weight:650;margin-top:0">Duties give stars, because we are a family. Jobs pay money and 5 stars.' + (econ() ? '' : ' Until the new money system is on, every quest still pays coins (1 coin = ' + esc(JF.rp(S.coinRp)) + ').') + ' Tap one to change it.</p><button class="btn wide" data-x="add">＋ New quest</button>';
     ['morning', 'day', 'evening'].forEach(function (p) {
       if (!groups[p].length) return;
       body += '<div class="part ' + p + '">' + PARTS[p][0] + ' ' + PARTS[p][1] + '</div><div class="card" style="padding:6px 14px">' + groups[p].map(function (q) {
-        var who = q.who === 'any' ? '🎯 Bounty' : q.who === 'all' || !q.who ? 'All kids' : String(q.who).split(',').map(name).join(', ');
-        return '<button class="setrow" data-q="' + esc(q.id) + '"' + (q.on === 0 ? ' style="opacity:.5"' : '') + '><span class="ic">' + esc(q.emoji || '⭐') + '</span><span class="grow">' + esc(q.title) + '<div class="mute small">' + esc(who + ' · ' + JF.repLabel(q.rep)) + (q.on === 0 ? ' · paused' : '') + '</div></span>' + coin(q.c) + '</button>';
+        var job = JF.questKind(q) === 'job';
+        var who = JF.isBounty(q) ? '🎯 First one' : q.who === 'all' || q.who === 'any' || !q.who ? 'All kids' : String(q.who).split(',').map(name).join(', ');
+        return '<button class="setrow" data-q="' + esc(q.id) + '"' + (q.on === 0 ? ' style="opacity:.5"' : '') + '><span class="ic">' + esc(q.emoji || '⭐') + '</span><span class="grow">' + esc(q.title) + '<div class="mute small">' + esc((job ? '💵 Job · ' : 'Duty · ') + who + ' · ' + JF.repLabel(q.rep)) + (q.on === 0 ? ' · paused' : '') + '</div></span>' + (job ? money(q.c) : stars(JF.doneStars('duty', q.c))) + '</button>';
       }).join('') + '</div>';
     });
-    var v = U.sheet('Quests', body);
+    var v = U.sheet(econ() ? 'Duties and jobs' : 'Quests', body);
     U.$('[data-x="add"]', v).onclick = function () { questSheet(null); };
     v.addEventListener('click', function (e) { var b = e.target.closest('[data-q]'); if (b) questSheet(S.recs.quest[b.getAttribute('data-q')]); });
   }
   function questSheet(q) {
-    var isNew = !q; q = q || { c: 10, emoji: '⭐', who: 'all', rep: 'daily', part: 'day', on: 1 };
+    var isNew = !q; q = q || { c: 5, emoji: '⭐', who: 'all', rep: 'daily', part: 'day', on: 1, kind: 'duty' };
+    var kind = JF.questKind(q), builtIn = JF.askKind(q) === 'little';
     var wk = /^week:(.*)$/.exec(q.rep || ''), repKey = !q.rep || q.rep === 'daily' ? 'daily' : q.rep === 'once' ? 'once' : wk && wk[1] === '1,2,3,4,5' ? 'school' : wk && wk[1] === '6,7' ? 'weekend' : 'some';
-    var whoKey = q.who === 'any' ? ['any'] : q.who === 'all' || !q.who ? ['all'] : String(q.who).split(',');
-    var v = U.sheet(isNew ? 'New quest' : 'Edit quest', '<label class="f">Quest</label><input type="text" name="title" value="' + esc(q.title || '') + '" placeholder="e.g. Put shoes on the rack"' + (isNew ? ' autofocus' : '') + '>' +
+    var whoKey = JF.isBounty(q) ? ['any'] : q.who === 'all' || q.who === 'any' || !q.who ? ['all'] : String(q.who).split(',');
+    var starList = [5, 10, 15], sc = JF.doneStars('duty', q.c); if (kind === 'duty' && starList.indexOf(sc) < 0) starList.push(sc);
+    var RPQ = [1000, 2000, 5000, 10000];
+    var v = U.sheet(isNew ? 'New quest' : 'Edit quest', (builtIn ? '' : U.chips('kind', [['duty', '⭐ Duty'], ['job', '💵 Job']], kind)) +
+      '<p class="small mute" id="kh" style="font-weight:650;margin:8px 0 0"></p>' +
+      '<label class="f">Quest</label><input type="text" name="title" value="' + esc(q.title || '') + '" placeholder="e.g. Put shoes on the rack"' + (isNew ? ' autofocus' : '') + '>' +
       '<label class="f">Icon</label>' + U.emojis('emoji', QUEST_EMO, q.emoji) +
-      '<label class="f">Coins</label>' + U.chips('c', [[5, '5'], [10, '10'], [15, '15'], [20, '20'], [30, '30'], [50, '50']], q.c) + '<input type="number" name="c" inputmode="numeric" placeholder="Or type another amount" style="margin-top:8px">' +
-      '<label class="f">For</label>' + U.chips('who', [['all', 'All kids'], ['any', '🎯 Bounty (first one)']].concat(S.kids.map(function (k) { return [k.id, esc(k.emoji) + ' ' + esc(k.name)]; })), whoKey, true) +
+      '<div id="kd"><label class="f">Stars</label>' + U.chips('st', starList.map(function (n) { return [n, '⭐ ' + n]; }), kind === 'duty' ? sc : 5) + '</div>' +
+      '<div id="kj"><label class="f">Pays (Rp)</label>' + U.chips('rpq', RPQ.map(function (r) { return [r, esc(JF.rp(r))]; }), kind === 'job' ? (Number(q.c) || 0) * S.coinRp : null) +
+      '<input type="number" name="rp" inputmode="numeric" value="' + (kind === 'job' ? (Number(q.c) || 0) * S.coinRp : '') + '" placeholder="Or type another amount" style="margin-top:8px"></div>' +
+      '<label class="f">For</label>' + U.chips('who', [['all', 'All kids'], ['any', '🎯 First one to do it']].concat(S.kids.map(function (k) { return [k.id, esc(k.emoji) + ' ' + esc(k.name)]; })), whoKey, true) +
       '<label class="f">When</label>' + U.chips('rep', [['daily', 'Every day'], ['school', 'School days'], ['weekend', 'Weekends'], ['some', 'Pick days'], ['once', 'One time']], repKey) +
       '<div id="wkd" class="' + (repKey === 'some' ? '' : 'hidden') + '" style="margin-top:10px">' + U.chips('wd', [1, 2, 3, 4, 5, 6, 7].map(function (n) { return [n, DAYN[n]]; }), wk ? wk[1].split(',') : [], true) + '</div>' +
-      '<label class="f">Time of day</label>' + U.chips('part', [['morning', '🌅 Morning'], ['day', '☀️ Day'], ['evening', '🌙 Evening']], q.part || 'day') +
-      '<label class="f">After it is done</label>' + U.chips('ask', [['none', 'Nothing'], ['thanks', '🙏 Thank You pick'], ['help', '🤝 Who did you help']], JF.askKind(q) || 'none') +
+      '<label class="f">Time of day</label>' + U.chips('part', [['morning', '🌅 Morning, 4 am to 12 pm'], ['day', '☀️ Any time'], ['evening', '🌙 Evening, from 5 pm']], JF.part(q.part)) +
+      (builtIn ? '' : '<label class="f">After it is done</label>' + U.chips('ask', [['none', 'Nothing'], ['thanks', '🙏 Thank You pick'], ['help', '🤝 Who did you help']], JF.askKind(q) || 'none')) +
       '<label class="f">Status</label>' + U.chips('on', [['1', 'Active'], ['0', 'Paused']], q.on === 0 ? '0' : '1') +
       '<div class="foot">' + (isNew ? '' : '<button class="btn no" data-x="del">Delete</button>') + '<button class="btn" data-x="save">Save</button></div>', {
       onChip: function (g, val, root) {
         if (g === 'rep') U.$('#wkd', root).classList.toggle('hidden', val !== 'some');
+        if (g === 'kind') showKind(val, root);
+        if (g === 'rpq') U.$('[name="rp"]', root).value = val;
         if (g === 'who') {
           var on = U.readChips(root, 'who');
           if ((val === 'all' || val === 'any') && on.indexOf(val) >= 0) U.$$('[data-group="who"] [data-chip]', root).forEach(function (b) { if (b.getAttribute('data-chip') !== val) b.classList.remove('on'); });
@@ -982,18 +1294,34 @@
         }
       }
     });
+    // "First one to do it" is only for jobs. A duty is always for each kid.
+    function showKind(k, root) {
+      U.$('#kd', root).classList.toggle('hidden', k !== 'duty');
+      U.$('#kj', root).classList.toggle('hidden', k !== 'job');
+      var any = U.$('[data-group="who"] [data-chip="any"]', root);
+      any.classList.toggle('hidden', k !== 'job');
+      if (k !== 'job' && any.classList.contains('on')) { any.classList.remove('on'); U.$('[data-group="who"] [data-chip="all"]', root).classList.add('on'); }
+      U.$('#kh', root).textContent = k === 'job' ? 'A job pays real money, plus 5 stars.' : 'A duty gives stars. We do it because we are a family.';
+    }
+    showKind(kind, v);
     U.$('[data-x="save"]', v).onclick = function () {
       var t = U.val(v, 'title'); if (!t) { U.toast('Name the quest first.', true); return; }
-      var c = Math.round(Number(U.val(v, 'c')) || Number(U.readChips(v, 'c')[0]) || 0); if (c <= 0) { U.toast('Pick how many coins it gives.', true); return; }
-      var who = U.readChips(v, 'who'); who = who.indexOf('any') >= 0 ? 'any' : who.indexOf('all') >= 0 || !who.length ? 'all' : who.join(',');
+      var k = builtIn ? 'duty' : U.readChips(v, 'kind')[0] || 'duty', c;
+      if (k === 'job') {
+        var rp = Math.round(Number(U.val(v, 'rp')) || Number(U.readChips(v, 'rpq')[0]) || 0);
+        c = Math.round(rp / S.coinRp);
+        if (c <= 0) { U.toast('Type how much this job pays, at least ' + JF.rp(S.coinRp) + '.', true); return; }
+      } else c = Number(U.readChips(v, 'st')[0]) || JF.DUTY_STARS;
+      var who = U.readChips(v, 'who'); who = who.indexOf('any') >= 0 && k === 'job' ? 'any' : who.indexOf('all') >= 0 || who.indexOf('any') >= 0 || !who.length ? 'all' : who.join(',');
       var r = U.readChips(v, 'rep')[0] || 'daily';
       if (r === 'school') r = 'week:1,2,3,4,5'; else if (r === 'weekend') r = 'week:6,7';
       else if (r === 'some') { var ds = U.readChips(v, 'wd'); if (!ds.length) { U.toast('Pick at least one day.', true); return; } r = 'week:' + ds.sort().join(','); }
-      var o = copy(q); o.id = q.id || JF.uid('q'); o.title = t; o.c = c; o.emoji = U.readChips(v, 'emoji')[0] || '⭐'; o.who = who; o.rep = r; o.part = U.readChips(v, 'part')[0] || 'day'; o.on = U.readChips(v, 'on')[0] === '0' ? 0 : 1; o.ask = U.readChips(v, 'ask')[0] || 'none';
+      var o = copy(q); o.id = q.id || JF.uid('q'); o.title = t; o.c = c; o.kind = k; o.emoji = U.readChips(v, 'emoji')[0] || '⭐'; o.who = who; o.rep = r; o.part = U.readChips(v, 'part')[0] || 'day'; o.on = U.readChips(v, 'on')[0] === '0' ? 0 : 1;
+      if (!builtIn) o.ask = U.readChips(v, 'ask')[0] || 'none';
       if (isNew) o.from = S.today;
       ST.rec('quest', o); U.toast('Saved'); questsSheet();
     };
-    var d = U.$('[data-x="del"]', v); if (d) d.onclick = function () { U.confirm('Delete this quest?', '"' + q.title + '" goes away. Coins already earned stay.', 'Delete', function () { var o = copy(q); o.del = 1; ST.rec('quest', o); questsSheet(); }); };
+    var d = U.$('[data-x="del"]', v); if (d) d.onclick = function () { U.confirm('Delete this quest?', '"' + q.title + '" goes away. What was already earned stays.', 'Delete', function () { var o = copy(q); o.del = 1; ST.rec('quest', o); questsSheet(); }); };
   }
   var PINLOCK = { n: 0, until: 0 };
   function pinSheet(m, mode, after) {
@@ -1128,6 +1456,7 @@
     setowner: function () { ownerSheet(); },
     done: function (d) {
       var q = S.recs.quest[d.q]; if (!q) return;
+      var w = JF.questOpen(q); if (!w.open) { lockToast(q, w); render(); return; }
       var kind = JF.askKind(q);
       if (kind) askSheet(q, kind); else finishQuest(q, {});
     },
@@ -1137,6 +1466,13 @@
       ST.add('rev', { e: d.e, ok: 0, why: 'Undone' });
     },
     reject: function (d) { rejectSheet(d.e); },
+    qlocked: function (d) { var q = S.recs.quest[d.q]; if (q) lockToast(q, JF.questOpen(q)); },
+    divide: function (d) { divideSheet(d.m || ST.me); },
+    addlittle: function (d) { littleEdit(d.m || ST.me, null); },
+    editlittle: function (d) { var l = S.recs.little[d.v]; if (l) littleEdit(l.m, l); },
+    econon: function () { econOn(); },
+    econlater: function () { V.econLater = true; render(); },
+    jarset: function () { jarSetSheet(); },
     alldone: function () { V.allDone = true; render(); },
     hear: function (d) { sayOnce(d.t); },
     bopen: function () { openBible(null, false); },
@@ -1166,20 +1502,22 @@
     },
     lstop: function () { hush(); render(); },
     give: function (d) { ST.add('give', { e: d.e }); U.toast('Marked as handed over'); },
-    refund: function (d) { U.confirm('Refund this reward?', 'The coins go back to the child.', 'Refund', function () { ST.add('rev', { e: d.e, ok: 0, why: 'Refunded' }); }); },
+    refund: function (d) { U.confirm('Refund this reward?', econ() ? 'The stars go back to the child.' : 'The coins go back to the child.', 'Refund', function () { ST.add('rev', { e: d.e, ok: 0, why: 'Refunded' }); }); },
     kid: function (d) { kidSheet(d.v); },
     buy: function (d) {
       var r = S.recs.reward[d.v], st = S.stats[ST.me]; if (!r) return;
-      var cost = Number(r.c) || 0;
-      var v = U.sheet('Get this reward?', '<div style="text-align:center"><div style="font-size:64px">' + esc(r.emoji || '🎁') + '</div><h2>' + esc(kidText(r.title)) + '</h2><p class="mute" style="font-weight:700">Costs ' + cost + (simple(me()) ? ' stars' : ' coins') + '. You will have ' + (st.coins - cost) + ' left.</p></div><div class="foot"><button class="btn alt" data-close>Not now</button><button class="btn" data-x="yes">Yes, get it</button></div>');
+      var cost = Number(r.c) || 0, E = econ();
+      var v = U.sheet('Get this reward?', '<div style="text-align:center"><div style="font-size:64px">' + esc(r.emoji || '🎁') + '</div><h2>' + esc(kidText(r.title)) + '</h2><p class="mute" style="font-weight:700">Costs ' + cost + ' ' + unitW(me(), cost) + '. You will have ' + (bal(st) - cost) + ' left.</p></div><div class="foot"><button class="btn alt" data-close>Not now</button><button class="btn" data-x="yes">Yes, get it</button></div>');
       U.$('[data-x="yes"]', v).onclick = function () {
         // Look again right before saving: a sync may have changed the price or the coins since this sheet opened.
         var F = JF.build(ST.log), fr = F.recs.reward[r.id], mine = F.stats[ST.me];
         if (!fr || fr.del) { U.closeSheet(); U.toast('This reward is not in the shop any more.', true); return; }
         var fc = Number(fr.c) || 0;
-        if (fc !== cost) { U.closeSheet(); U.toast('The price changed to ' + fc + ' coins. Have another look.', true); return; }
-        if (!mine || mine.coins < fc) { U.toast('You need ' + (fc - (mine ? mine.coins : 0)) + ' more ' + (simple(me()) ? 'stars' : 'coins') + ' for this.', true); return; }
-        ST.add('buy', { r: r.id, m: ST.me, c: fc, title: fr.title, emoji: fr.emoji || '🎁' }); U.closeSheet(); U.celebrate(fr.emoji || '🎁', 'It\'s yours!', 'A parent will give it to you soon.');
+        if (fc !== cost) { U.closeSheet(); U.toast('The price changed to ' + fc + ' ' + unitW(me(), fc) + '. Have another look.', true); return; }
+        var h = mine ? (F.econ ? mine.stars : mine.coins) : 0;
+        if (h < fc) { U.toast('You need ' + (fc - h) + ' more ' + unitW(me(), fc - h) + ' for this.', true); return; }
+        var bd = { r: r.id, m: ST.me, c: fc, title: fr.title, emoji: fr.emoji || '🎁' }; if (F.econ) bd.cur = 'star';
+        ST.add('buy', bd); U.closeSheet(); U.celebrate(fr.emoji || '🎁', 'It\'s yours!', 'A parent will give it to you soon.');
       };
     },
     goal: function (d) { goalSheet(d.m); },
@@ -1214,18 +1552,18 @@
     },
     fgoal: function () {
       var g = S.fgoals[0] || { emoji: '🍿', target: 500 };
-      var v = U.sheet('Family team goal', '<p class="mute" style="font-weight:650;margin-top:0">All the kids\' coins count toward it together, so they cheer each other on instead of competing.</p><label class="f">Goal</label><input type="text" name="t" value="' + esc(g.title || '') + '" placeholder="e.g. Family movie night"><label class="f">Icon</label>' + U.emojis('emoji', ['🍿', '🏖️', '🍕', '🎳', '🏊', '🎡', '🍦', '⛺'], g.emoji) +
-        '<label class="f">Coins needed together</label><input type="number" name="n" inputmode="numeric" value="' + esc(g.target) + '"><label class="f">Count from</label>' + U.chips('from', [['keep', g.from ? 'Keep counting' : 'Today'], ['today', 'Start again today']], 'keep') +
+      var v = U.sheet('Family team goal', '<p class="mute" style="font-weight:650;margin-top:0">All the kids\' ' + (econ() ? 'stars' : 'coins') + ' count toward it together, so they cheer each other on instead of competing.</p><label class="f">Goal</label><input type="text" name="t" value="' + esc(g.title || '') + '" placeholder="e.g. Family movie night"><label class="f">Icon</label>' + U.emojis('emoji', ['🍿', '🏖️', '🍕', '🎳', '🏊', '🎡', '🍦', '⛺'], g.emoji) +
+        '<label class="f">' + (econ() ? 'Stars needed together' : 'Coins needed together') + '</label><input type="number" name="n" inputmode="numeric" value="' + esc(g.target) + '"><label class="f">Count from</label>' + U.chips('from', [['keep', g.from ? 'Keep counting' : 'Today'], ['today', 'Start again today']], 'keep') +
         '<div class="foot">' + (g.id ? '<button class="btn no" data-x="del">Remove</button>' : '') + '<button class="btn" data-x="save">Save</button></div>');
       U.$('[data-x="save"]', v).onclick = function () {
-        var t = U.val(v, 't'), n = Math.round(Number(U.val(v, 'n')) || 0); if (!t || n <= 0) { U.toast('Name the goal and the coins needed.', true); return; }
+        var t = U.val(v, 't'), n = Math.round(Number(U.val(v, 'n')) || 0); if (!t || n <= 0) { U.toast('Name the goal and how many ' + (econ() ? 'stars' : 'coins') + ' it needs.', true); return; }
         var o = copy(g); o.id = g.id || JF.uid('f'); o.title = t; o.target = n; o.emoji = U.readChips(v, 'emoji')[0] || '🎉'; if (!g.from || U.readChips(v, 'from')[0] === 'today') o.from = S.today;
         ST.rec('fgoal', o); U.closeSheet();
       };
       var dl = U.$('[data-x="del"]', v); if (dl) dl.onclick = function () { var o = copy(g); o.del = 1; ST.rec('fgoal', o); U.closeSheet(); };
     },
     coinval: function () {
-      var v = U.sheet('Coin value', '<p class="mute" style="font-weight:650;margin-top:0">How much real money one coin is worth when you pay out. Changing it changes the value of coins the kids already have.</p>' + U.chips('rp', [[50, 'Rp 50'], [100, 'Rp 100'], [200, 'Rp 200'], [250, 'Rp 250'], [500, 'Rp 500'], [1000, 'Rp 1.000']], S.coinRp) + '<div class="foot"><button class="btn" data-x="save">Save</button></div>');
+      var v = U.sheet('Coin value', '<p class="mute" style="font-weight:650;margin-top:0">' + (econ() ? 'Money is counted in coins behind the scenes, and this is what one coin is worth. Changing it changes the money already in the jars.' : 'How much real money one coin is worth when you pay out. Changing it changes the value of coins the kids already have.') + '</p>' + U.chips('rp', [[50, 'Rp 50'], [100, 'Rp 100'], [200, 'Rp 200'], [250, 'Rp 250'], [500, 'Rp 500'], [1000, 'Rp 1.000']], S.coinRp) + '<div class="foot"><button class="btn" data-x="save">Save</button></div>');
       U.$('[data-x="save"]', v).onclick = function () { var o = copy(S.set); o.id = 'main'; o.coinRp = Number(U.readChips(v, 'rp')[0]) || 100; ST.rec('set', o); U.closeSheet(); };
     },
     quests: function () { questsSheet(); },
@@ -1286,7 +1624,7 @@
   setInterval(function () {
     if (!S) return;
     var lapsed = me() && isParent() && me().pin && !ST.unlocked(me().id);
-    if (S.today !== JF.dayOf() || lapsed) render();
+    if (S.today !== JF.dayOf() || lapsed || V.hour !== JF.hourOf(Date.now())) render(); // a new hour can open or close quests
   }, 60000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 })();

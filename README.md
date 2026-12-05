@@ -1,11 +1,17 @@
 # JFam
 
-Our family app: chores become quests, quests become pocket money, and the family's week, lists and prayer wall live in one place.
+Our family app: chores become quests, paid jobs become pocket money, and the family's week, lists and prayer wall live in one place.
 Made for iPhone and iPad. Open it in Safari and tap Share, then Add to Home Screen.
 
 Live: https://ajthereal.github.io/JFam/
 
 ## How it works
+- Two kinds of quests. A Duty is part of being a family: it gives stars, no money. A Job pays real money (shown in Rp) plus 5 stars. Only a job can be "first one to do it".
+- Stars come from duties, jobs, Bible time, streaks and star bonuses. They drive levels and badges and buy treats in the shop.
+- Money comes only from jobs and money bonuses. It lands as "not divided yet" and the child divides it into three jars: Give (at least 10%, the Sunday school offering), Save and Spend. Parents record money given out of a jar and can add a saving bonus to Save.
+- Quests open by time of day in Jakarta: morning 4 am to 12 pm, day 4 am to midnight, evening from 5 pm.
+- Each child can add their own plush "little ones" and take care of them in the "Take care of my little ones" duty.
+- The money system switches on when a parent taps Switch on (it saves `econFrom` in the settings). Coins from before that become money to divide, and levels keep everything earned.
 - Plain HTML, CSS and JS. No build step. Hosted on GitHub Pages.
 - Data lives in the HQ Data Google Sheet, tab `jflog`, through the same Apps Script web app as HQ and Worship. No new script to set up.
 - `jflog` is an append-only log (id, ts, by, k, d). Nothing is ever edited or deleted there; the app rebuilds the current state from it.

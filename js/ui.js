@@ -84,7 +84,8 @@
     '🎮 game controller|📺 television|🍦 ice cream|🍕 pizza|🎲 dice|🦉 owl|🏊 swimming|🎁 gift|🧁 cupcake|🛝 slide|🎨 paint|🍿 popcorn|🧋 bubble tea|⚽ football|🎟️ ticket|' +
     '📅 calendar|🚐 van|🏫 school|⛪ church|🎾 tennis|🦷 tooth|🩺 doctor|🎂 birthday cake|✈️ plane|🛒 shopping cart|👵 grandma|🎉 party|📝 note|' +
     '🦁 lion|🌻 sunflower|🐉 dragon|🦄 unicorn|🐻 bear|🐼 panda|🦊 fox|🐯 tiger|🐨 koala|🐸 frog|🦋 butterfly|🐬 dolphin|🦖 dinosaur|🐧 penguin|🌸 blossom|' +
-    '🧱 brick|🚲 bicycle|🎧 headphones|🛹 skateboard|🏖️ beach|🎳 bowling|🎡 big wheel|⛺ tent|🐷 piggy bank|🏡 house').split('|').forEach(function (x) { var i = x.indexOf(' '); NAMES[x.slice(0, i)] = x.slice(i + 1); });
+    '🧱 brick|🚲 bicycle|🎧 headphones|🛹 skateboard|🏖️ beach|🎳 bowling|🎡 big wheel|⛺ tent|🐷 pig|🏡 house|' +
+    '🐰 bunny|🐶 puppy|🐵 monkey|🐥 chick|🐹 hamster|🐘 elephant|🦒 giraffe|💝 heart gift|🛍️ shopping bag|🫙 jar').split('|').forEach(function (x) { var i = x.indexOf(' '); NAMES[x.slice(0, i)] = x.slice(i + 1); });
   U.emojiName = function (e) { return NAMES[e] || ''; };
   U.emojis = function (group, list, sel) {
     if (sel && list.indexOf(sel) < 0) list = [sel].concat(list);
