@@ -15,17 +15,22 @@ ok(leo.hits.length === 1 && leo.hits[0].n === 3, 'Leo got the 3-day streak bonus
 ok(S.dones.every(e => e.st !== 'wait'), 'nothing waits for a parent any more');
 ok(S.dones.filter(e => e.st === 'no').length === 1, 'one quest was marked not yet by a parent');
 ok(S.toGive.length === 1, 'one reward to hand over');
-// coins: 5 days * 15 + today 10 + help 10 + bible 4 days * 10 + 5 + bonus 60 + streak 5 - 80 ice cream
-ok(leo.coins === 75 + 10 + 10 + leo.bibleCoins + 60 + 5 - 80, 'Leo coins ' + leo.coins);
-// 20 for two tidy days + 5 pray + 15 bible + 20 bonus; today's bed quest was marked not yet
-ok(mia.coins === 20 + 5 + mia.bibleCoins + 20, 'Mia coins ' + mia.coins);
+// the demo runs on the money system
+ok(S.econ && S.split.give === 10, 'demo has the money system on');
+// stars: beds 6*5 + reading 5*10 + two jobs 2*5 + help 10 + bible + streak 5 + bonus 60 - board game 120
+ok(leo.stars === 30 + 50 + 10 + 10 + leo.bibleCoins + 5 + 60 - 120, 'Leo stars ' + leo.stars);
+// money: car wash 100 divided 10/30/60, Give taken to Sunday school, saving bonus 3, cat today 20 unsorted
+ok(leo.jars.unsorted === 20 && leo.jars.give === 0 && leo.jars.save === 33 && leo.jars.spend === 60, 'Leo jars ' + JSON.stringify(leo.jars));
+// two tidy days 20 + pray 5 + little ones 5 + cat job 5 + bible + bonus 20; today's bed quest was marked not yet
+ok(mia.stars === 20 + 5 + 5 + 5 + mia.bibleCoins + 20 && mia.jars.unsorted === 20, 'Mia stars ' + mia.stars);
+ok(JF.littlesOf(S, 'mia').length === 2 && JF.questsFor(S, S.byId.mia, S.today).some(x => x.q.id === 'qlittle'), 'Mia has two little ones and the care quest');
 const ql = JF.questsFor(S, S.byId.leo, S.today);
 ok(ql.some(x => x.q.id === 'q1' && x.st === 'ok'), 'bed made shows approved');
 ok(ql.some(x => x.q.id === 'q3' && x.st === 'ok'), 'feed cat counts at once');
 const qm = JF.questsFor(S, S.byId.mia, S.today);
 ok(qm.some(x => x.q.id === 'q3' && x.st === 'taken'), 'bounty taken by Leo shows as taken for Mia');
-ok(qm.some(x => x.q.id === 'q13'), 'youngest gets bedtime quest');
-ok(!ql.some(x => x.q.id === 'q13'), 'eldest does not get bedtime quest');
+ok(qm.some(x => x.q.id === 'q14'), 'youngest gets bedtime quest');
+ok(!ql.some(x => x.q.id === 'q14'), 'eldest does not get bedtime quest');
 ok(ql.some(x => x.q.id === 'qhelp'), 'starter quest Help someone today');
 ok(qm.find(x => x.q.id === 'q1').st === 'todo' && qm.find(x => x.q.id === 'q1').rej, 'not yet puts the quest back to do, with the parent note');
 // merge is a union and idempotent
