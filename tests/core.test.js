@@ -302,4 +302,110 @@ ok(JF.readVer(dS.byId.leo) === 'older' && JF.readVer(dS.byId.mia) === 'younger' 
 ok(dS.stats.leo.bibleStreak >= 1 && dS.stats.leo.bibleDays <= 31 && dS.stats.mia.bibleStreak <= dS.stats.mia.bibleDays, 'demo Bible streaks stay inside the plan');
 ok(rows.map(JF.parseRow).filter(e => e.k === 'bible').every(e => e.d.day >= PLAN.from), 'demo Bible events are never before the plan');
 
+
+/* ---------- Duty and Job, stars and money, jars, little ones, time windows ---------- */
+const dc = (c, q, m, day, id, ts) => Object.assign(dn(q, m, day, id, ts), {}, { d: { q, m, day, c, title: q } });
+ok(JF.questKind({ who: 'all', rep: 'daily' }) === 'duty' && JF.questKind({ who: 'any', rep: 'daily' }) === 'job' && JF.questKind({ who: 'all', rep: 'once' }) === 'job', 'kind is derived when missing');
+ok(JF.questKind({ who: 'any', kind: 'duty' }) === 'duty' && JF.questKind({ who: 'all', kind: 'job' }) === 'job' && JF.questKind(undefined) === 'duty', 'a set kind wins');
+ok(JF.isBounty({ who: 'any' }) && !JF.isBounty({ who: 'any', kind: 'duty' }) && !JF.isBounty({ who: 'all', kind: 'job' }), 'bounty only for jobs');
+// a duty with who 'any' counts per kid: both kids can do it, neither sees it taken
+const dutyAny = [kid('a'), kid('b'), quest('feed', { who: 'any', kind: 'duty', c: 5 })];
+dutyAny.push(dn('feed', 'a', TODAY, 'fa', T0 + 10), dn('feed', 'b', TODAY, 'fb', T0 + 20));
+const SDA = build(dutyAny);
+ok(SDA.dones.every(e => e.st === 'ok'), 'duty with any: both dones count');
+ok(JF.questsFor(SDA, SDA.byId.b, TODAY)[0].st === 'ok' && JF.questsFor(SDA, SDA.byId.a, TODAY)[0].st === 'ok', 'duty with any: nobody sees it taken');
+ok(JF.assigned({ who: 'any', kind: 'duty' }, { id: 'a', role: 'kid' }) && !JF.assigned({ who: 'any' }, { id: 'p', role: 'parent' }), 'assigned: any goes to every kid, never a parent');
+// time windows in Jakarta
+const at = (h, mi) => Date.UTC(2026, 11, 3, h - 7, mi || 0); // Jakarta hour h on TODAY
+ok(JF.questOpen({ part: 'morning' }, at(3, 59)).state === 'early' && JF.questOpen({ part: 'morning' }, at(4)).open && JF.questOpen({ part: 'morning' }, at(11, 59)).open, 'morning opens at 4');
+ok(JF.questOpen({ part: 'morning' }, at(12)).state === 'late' && JF.questOpen({ part: 'morning' }, at(12)).closes === 12, 'morning closes at 12');
+ok(!JF.questOpen({ part: 'evening' }, at(11)).open && JF.questOpen({ part: 'evening' }, at(11)).opens === 17 && JF.questOpen({ part: 'evening' }, at(17)).open && JF.questOpen({ part: 'evening' }, at(23, 59)).open, 'evening only from 5 pm');
+ok(JF.questOpen({ part: 'day' }, at(4)).open && JF.questOpen({ part: 'day' }, at(23, 30)).open && !JF.questOpen({ part: 'day' }, at(2)).open, 'day quests 4 am to midnight');
+ok(JF.questOpen({}, at(10)).open && JF.hourLabel(17) === '5 pm' && JF.hourLabel(12) === '12 pm' && JF.hourLabel(4) === '4 am', 'no part means day, hour labels');
+
+// money system on: econFrom before everything
+const ON = (ms) => rec('set', { id: 'main', coinRp: 100, econFrom: ms == null ? T0 - 1e6 : ms }, 1);
+const E0 = [ON(), kid('k'), par('p'), quest('bed', { c: 10, kind: 'duty' }), quest('car', { c: 30, kind: 'job' }), quest('old', { c: 7 })];
+let es = build(E0.concat([dn('bed', 'k', TODAY, 'e1')])).stats.k;
+ok(es.stars === 10 && es.coins === 0 && es.xp === 10, 'a duty gives stars, no money');
+es = build(E0.concat([dc(30, 'car', 'k', TODAY, 'e2')])).stats.k;
+ok(es.stars === 5 && es.jars.unsorted === 30 && es.coins === 30 && es.xp === 5, 'a job gives money into Unsorted and 5 stars');
+es = build(E0.concat([quest('z', { c: 0, kind: 'duty' }), { id: 'e3', ts: T0 + 5, by: 'k', k: 'done', d: { q: 'z', m: 'k', day: TODAY } }])).stats.k;
+ok(es.stars === 5, 'a duty with no value gives 5 stars');
+es = build(E0.concat([dc(7, 'old', 'k', TODAY, 'e4')])).stats.k;
+ok(es.stars === 7 && es.coins === 0, 'a done of a quest without kind (all, daily) is a duty');
+es = build(E0.concat([bk('read', TODAY, 'eb1'), bk('pray', TODAY, 'eb2')])).stats.k;
+ok(es.stars === 10 && es.coins === 0, 'Bible time gives stars, never money');
+es = build(E0.concat([ev('bonus', { m: 'k', c: 20, cur: 'star', why: 'x' }), ev('bonus', { m: 'k', c: 50, cur: 'money', why: 'y' })])).stats.k;
+ok(es.stars === 20 && es.jars.unsorted === 50 && es.xp === 20, 'star bonus and money bonus are separate');
+es = build(E0.concat([ev('bonus', { m: 'k', c: 40, cur: 'money', jar: 'save', why: 'Saving bonus' })])).stats.k;
+ok(es.jars.save === 40 && es.jars.unsorted === 0, 'saving bonus goes straight to Save');
+// stars buy rewards
+const sb = ev('buy', { r: 'r', m: 'k', c: 6, cur: 'star', title: 'T' });
+es = build(E0.concat([dn('bed', 'k', TODAY, 'e5'), sb])).stats.k;
+ok(es.stars === 4 && es.xp === 10, 'a shop buy spends stars, XP stays');
+ok(build(E0.concat([dn('bed', 'k', TODAY, 'e5'), sb, rv(sb.id, 0)])).stats.k.stars === 10, 'a refund gives the stars back');
+// jars
+ok(JSON.stringify(JF.jarSplit({})) === '{"give":10,"save":30,"spend":60}', 'default split 10 30 60');
+ok(JF.jarSplit({ jarGive: 5, jarSave: 30 }).give === 10 && JF.jarSplit({ jarGive: 20, jarSave: 90 }).save === 80 && JF.jarSplit({ jarGive: 20, jarSave: 90 }).spend === 0, 'split keeps Give at 10 or more and adds up to 100');
+let sp = JF.splitMoney(35, JF.jarSplit({}));
+ok(sp.give === 4 && sp.save === 10 && sp.spend === 21, 'divide 35: give rounds up to 4, save 10, spend 21');
+sp = JF.splitMoney(1, JF.jarSplit({}));
+ok(sp.give === 1 && sp.save === 0 && sp.spend === 0, 'divide 1: it all goes to Give');
+sp = JF.splitMoney(100, { give: 10, save: 30, spend: 60 });
+ok(sp.give === 10 && sp.save === 30 && sp.spend === 60, 'divide 100 exactly');
+ok(JF.jarCheck(35, { give: 4, save: 10, spend: 21 }) === '' && JF.jarCheck(35, { give: 3, save: 10, spend: 22 }) !== '' && JF.jarCheck(35, { give: 4, save: 10, spend: 20 }) !== '' && JF.jarCheck(10, { give: 1, save: -1, spend: 10 }) !== '', 'jar check: 10% Give, all money, no negatives');
+const J0 = E0.concat([dc(30, 'car', 'k', TODAY, 'j1'), ev('jar', { m: 'k', give: 3, save: 9, spend: 18 })]);
+es = build(J0).stats.k;
+ok(es.jars.unsorted === 0 && es.jars.give === 3 && es.jars.save === 9 && es.jars.spend === 18 && es.coins === 30, 'dividing moves money from Unsorted into jars');
+es = build(J0.concat([ev('cash', { m: 'k', c: 3, rp: 300, jar: 'give' })])).stats.k;
+ok(es.jars.give === 0 && es.coins === 27 && es.paidRp === 300, 'giving out the Give jar for Sunday school');
+ok(JF.cashCheck(es, 'save', 10, 100) !== '' && JF.cashCheck(es, 'save', 9, 100) === '' && JF.cashCheck(es, 'nope', 1, 100) !== '' && JF.cashCheck(es, 'spend', 0, 100) !== '', 'cash from a jar is checked');
+ok(/Rp 900/.test(JF.cashCheck(es, 'save', 10, 100)), 'the cash error says how much is in the jar');
+// a job sent back after dividing never makes a jar negative
+const nyJob = build(J0.concat([rv('j1', 0, T0 + 1e7)])).stats.k;
+ok(['unsorted', 'give', 'save', 'spend'].every(j => nyJob.jars[j] >= 0) && nyJob.coins === 0, 'a job sent back after dividing empties jars, never below zero');
+ok(JSON.stringify(JF.jarBalance(-5, { give: 3, save: 9, spend: 2 }, { give: 0, save: 0, spend: 0 })) === JSON.stringify({ unsorted: 0, spend: 0, save: 6, give: 3, total: 9 }), 'shortfall comes from Spend first, then Save');
+// goal measures the Save jar
+const G = build(J0.concat([rec('goal', { id: 'g', m: 'k', title: 'Book', rp: 900 })])).stats.k;
+ok(G.goalHave === 900 && G.badges.saver === true, 'goal is reached from the Save jar only');
+ok(build(J0.concat([rec('goal', { id: 'g', m: 'k', title: 'Book', rp: 1000 })])).stats.k.badges.saver === false, 'Unsorted and Spend do not count for the goal');
+
+// legacy cutover: old coins become Unsorted, XP keeps counting
+const CUT = T0 + 5000;
+const LG = [ON(CUT), kid('k'), par('p'), quest('bed', { c: 10 }), quest('car', { c: 30, who: 'any' })];
+LG.push(dn('bed', 'k', JF.addDays(TODAY, -1), 'l1', T0 - 864e5), dc(30, 'car', 'k', JF.addDays(TODAY, -1), 'l2', T0 - 864e5 + 10));
+LG.push(bk('read', JF.addDays(TODAY, -1), 'l3', T0 - 864e5 + 20));
+LG.push({ id: 'l4', ts: T0 - 1000, by: 'p', k: 'bonus', d: { m: 'k', c: 15, why: 'old' } });
+LG.push({ id: 'l5', ts: T0 - 500, by: 'k', k: 'buy', d: { r: 'r', m: 'k', c: 20, title: 'Old treat' } });
+LG.push({ id: 'l6', ts: T0 - 400, by: 'p', k: 'cash', d: { m: 'k', c: 5, rp: 500 } });
+const before = JF.build(LG.slice(1).concat([rec('set', { id: 'main', coinRp: 100 }, 1)]), TODAY).stats.k;
+const after = build(LG).stats.k;
+ok(before.coins === 10 + 30 + 5 + 15 - 20 - 5, 'without econFrom the old coins work as before, got ' + before.coins);
+ok(after.legacy === before.coins && after.jars.unsorted === before.coins && after.stars === 0, 'after the switch old coins wait in Unsorted, stars start at 0');
+ok(after.xp === before.xp && after.lv.lvl === before.lv.lvl, 'levels do not drop at the switch');
+const after2 = build(LG.concat([dn('bed', 'k', TODAY, 'l7', CUT + 10), dc(30, 'car', 'k', TODAY, 'l8', CUT + 20)])).stats.k;
+ok(after2.stars === 10 + 5 && after2.jars.unsorted === before.coins + 30 && after2.xp === before.xp + 15, 'after the switch: duty stars, job money and 5 stars');
+const nb2 = build(LG.concat([{ id: 'l9', ts: CUT + 30, by: 'p', k: 'bonus', d: { m: 'k', c: 8, why: 'new, no cur' } }])).stats.k;
+ok(nb2.stars === 8 && nb2.jars.unsorted === before.coins, 'a bonus without cur after the switch is stars');
+// the family goal counts stars after the switch
+const FG = build(E0.concat([rec('fgoal', { id: 'f', title: 'Movie', target: 100, from: TODAY }), dn('bed', 'k', TODAY, 'f1'), dc(30, 'car', 'k', TODAY, 'f2'), bk('read', TODAY, 'f3')]));
+ok(JF.fgoalProgress(FG, FG.fgoals[0]).n === 10 + 5 + 5, 'family goal counts stars, not money');
+// Bible undo: only two undos per thing per day
+const bu = [kid('k')];
+const bu1 = bk('read', TODAY, 'bu1', T0 + 100), bu2 = bk('read', TODAY, 'bu2', T0 + 200), bu3 = bk('read', TODAY, 'bu3', T0 + 300);
+bu.push(bu1, { id: 'bur1', ts: T0 + 110, by: 'k', k: 'rev', d: { e: 'bu1', ok: 0, why: 'Undone' } });
+bu.push(bu2, { id: 'bur2', ts: T0 + 210, by: 'k', k: 'rev', d: { e: 'bu2', ok: 0, why: 'Undone' } });
+bu.push(bu3, { id: 'bur3', ts: T0 + 310, by: 'k', k: 'rev', d: { e: 'bu3', ok: 0, why: 'Undone' } });
+const BU = build(bu);
+ok(BU.stats.k.coins === 5 && JF.bibleOf(BU, 'k', TODAY).read.id === 'bu3' && BU.bibleUndos['dec2026|k|' + TODAY + '|read'] === 2, 'a third undo of Bible time does not count');
+
+// little ones: per kid
+const LT = [kid('a'), kid('b'), rec('little', { id: 'l1', m: 'b', name: 'Bun', emoji: '🐰' }), rec('little', { id: 'l2', m: 'b', name: 'Teddy', emoji: '🧸' }), rec('little', { id: 'l3', m: 'b', name: 'Gone', emoji: '🐱', del: 1 }), rec('quest', JF.littleQuest(1))];
+const SL = build(LT);
+ok(JF.littlesOf(SL, 'b').length === 2 && JF.littlesOf(SL, 'a').length === 0, 'little ones belong to one kid, removed ones go');
+ok(JF.questsFor(SL, SL.byId.b, TODAY).some(x => x.q.id === 'qlittle') && !JF.questsFor(SL, SL.byId.a, TODAY).some(x => x.q.id === 'qlittle'), 'little ones quest only for kids who have some');
+ok(JF.questKind(JF.littleQuest()) === 'duty' && !JF.isBounty(JF.littleQuest()) && JF.askKind(JF.littleQuest()) === 'little', 'little ones quest is a duty, never a bounty');
+const SL2 = build(LT.concat([rec('little', { id: 'l4', m: 'a', name: 'Rex', emoji: '🐶' }), dn('qlittle', 'b', TODAY, 'lb'), dn('qlittle', 'a', TODAY, 'la')]));
+ok(SL2.dones.every(e => e.st === 'ok') && JF.questsFor(SL2, SL2.byId.a, TODAY)[0].st === 'ok', 'each kid cares for their own, nobody takes it');
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);

@@ -4,10 +4,13 @@
    k = 'done'  a quest was done: d = {q, m, day, c, title, emoji, thanks, text}. It counts at once.
    k = 'rev'   a review of a done, a bible event or a buy: d = {e, ok, why}. ok 0 on a done is a parent's "Not yet" (or a kid's own undo, why 'Undone', only valid for one minute)
    k = 'bible' a Bible time tap: d = {m, day, plan, what: 'read'|'pray'|'note', note}
-   k = 'bonus' coins given or taken: d = {m, c, why}
-   k = 'buy'   a kid bought a reward: d = {r, m, c, title, emoji}
+   k = 'bonus' coins given or taken: d = {m, c, why, cur: 'star'|'money', jar}. cur 'money' with no jar goes to Unsorted.
+   k = 'buy'   a kid bought a reward: d = {r, m, c, title, emoji, cur: 'star'}
    k = 'give'  a parent handed over a bought reward: d = {e}
-   k = 'cash'  a parent paid out coins as real money: d = {m, c, rp} */
+   k = 'cash'  a parent gave real money out: d = {m, c, rp, jar: 'give'|'save'|'spend'}
+   k = 'jar'   a kid divided money: d = {m, give, save, spend} (coins, taken from Unsorted)
+   Money system: settings rec 'set' main has econFrom (ms). Events before it are "legacy": their coin balance
+   (old formula) becomes Unsorted money. Without econFrom everything works the old way (coins only). */
 (function (root) {
   'use strict';
   var JF = {};
@@ -84,6 +87,7 @@
   /* ---------- Bible plan ---------- */
   JF.BIBLE_COINS = { read: 5, pray: 5 };
   JF.UNDO_MS = 60000; // a kid can take back a tap for one minute
+  JF.BIBLE_UNDOS = 2; // after two undos of the same thing on the same day it stays done
   JF.canUndo = function (e, now) { return (now == null ? Date.now() : now) - e.ts <= JF.UNDO_MS; };
   JF.plans = {};
   JF.setPlan = function (p) { if (p && p.id && p.days && p.days.length) JF.plans[p.id] = p; };
@@ -183,6 +187,25 @@
     var m = /^week:(.*)$/.exec(rep); if (!m) return false;
     return m[1].split(',').map(Number).indexOf(JF.isoDow(day)) >= 0;
   };
+  // Duty: part of the family, gives stars. Job: pays money (c coins) plus a flat JOB_STARS.
+  JF.JOB_STARS = 5; JF.DUTY_STARS = 5;
+  JF.questKind = function (q) {
+    q = q || {};
+    if (q.kind === 'duty' || q.kind === 'job') return q.kind;
+    return q.who === 'any' || q.rep === 'once' ? 'job' : 'duty';
+  };
+  // "First one to do it" only exists for jobs. A duty with who 'any' counts per kid, like 'all'.
+  JF.isBounty = function (q) { return !!q && q.who === 'any' && JF.questKind(q) === 'job'; };
+  JF.doneKind = function (S, e) { return e.d.kind === 'duty' || e.d.kind === 'job' ? e.d.kind : JF.questKind(S.recs.quest[e.d.q]); };
+  JF.doneStars = function (kind, c) { return kind === 'job' ? JF.JOB_STARS : (Number(c) || JF.DUTY_STARS); };
+  // When a quest can be tapped, in Jakarta hours. Morning 04:00-12:00, day 04:00-24:00, evening 17:00-24:00.
+  JF.WINDOWS = { morning: [4, 12], day: [4, 24], evening: [17, 24] };
+  JF.questOpen = function (q, now) {
+    var w = JF.WINDOWS[JF.part(q && q.part)], h = JF.zone(now == null ? Date.now() : now).h;
+    var st = h < w[0] ? 'early' : h >= w[1] ? 'late' : 'open';
+    return { open: st === 'open', state: st, opens: w[0], closes: w[1] };
+  };
+  JF.hourLabel = function (h) { h = h % 24; return h === 0 ? '12 am' : h === 12 ? '12 pm' : h < 12 ? h + ' am' : (h - 12) + ' pm'; };
   JF.assigned = function (q, m) {
     var w = q.who || 'all';
     if (w === 'any') return m.role === 'kid';
@@ -193,8 +216,8 @@
   /* ---------- build state ---------- */
   JF.build = function (log, today) {
     today = today || JF.dayOf();
-    var S = { recs: {}, dones: [], buys: [], bonuses: [], cash: [], bibles: [], revs: {}, gives: {}, today: today };
-    ['member', 'quest', 'reward', 'ev', 'item', 'fgoal', 'goal', 'pray', 'set'].forEach(function (t) { S.recs[t] = {}; });
+    var S = { recs: {}, dones: [], buys: [], bonuses: [], cash: [], jars: [], bibles: [], revs: {}, gives: {}, today: today };
+    ['member', 'quest', 'reward', 'ev', 'item', 'fgoal', 'goal', 'pray', 'set', 'little'].forEach(function (t) { S.recs[t] = {}; });
     var recTs = {};
     JF.sortLog(log).forEach(function (e) {
       if (e.raw) return;
@@ -213,6 +236,7 @@
       else if (e.k === 'buy') S.buys.push(e);
       else if (e.k === 'give') S.gives[d.e] = e;
       else if (e.k === 'cash') S.cash.push(e);
+      else if (e.k === 'jar') S.jars.push(e);
       else if (e.k === 'bible') S.bibles.push(e);
     });
     function live(t) { var o = S.recs[t], a = []; for (var id in o) if (!o[id].del) a.push(o[id]); return a; }
@@ -228,6 +252,10 @@
     S.prayers = live('pray').sort(function (a, b) { return b._ts - a._ts; });
     S.set = S.recs.set.main || {};
     S.coinRp = Number(S.set.coinRp) || 100;
+    S.econFrom = Number(S.set.econFrom) || 0;
+    S.econ = S.econFrom > 0;
+    S.split = JF.jarSplit(S.set);
+    S.littles = live('little');
     S.byId = {}; S.members.forEach(function (m) { S.byId[m.id] = m; });
     for (var mid in S.recs.member) if (!S.byId[mid]) S.byId[mid] = S.recs.member[mid];
 
@@ -253,16 +281,22 @@
     var slot = {};
     S.dones.forEach(function (e) {
       if (e.st === 'no') return;
-      var q = S.recs.quest[e.d.q], any = q && q.who === 'any', once = q && q.rep === 'once';
+      var q = S.recs.quest[e.d.q], any = JF.isBounty(q), once = q && q.rep === 'once';
       var key = e.d.q + '|' + (once ? '' : e.d.day) + '|' + (any ? '' : e.d.m);
       if (slot[key]) e.st = 'lost'; else slot[key] = e.id;
     });
     // Bible time: one star per thing per day (the earliest tap counts). Undone taps do not count. The newest note wins.
-    S.bibleBy = {};
+    // A kid can undo read or pray only BIBLE_UNDOS times per day; later undos do not count.
+    S.bibleBy = {}; S.bibleUndos = {};
     S.bibles.forEach(function (e) {
       var r = review(e); e.undone = !!(r && !r.d.ok); e.lost = false;
+      var what = e.d.what, key = (e.d.plan || 'dec2026') + '|' + e.d.m + '|' + e.d.day;
+      if (e.undone && (what === 'read' || what === 'pray')) {
+        var uk = key + '|' + what;
+        if ((S.bibleUndos[uk] || 0) >= JF.BIBLE_UNDOS) e.undone = false; else S.bibleUndos[uk] = (S.bibleUndos[uk] || 0) + 1;
+      }
       if (e.undone) return;
-      var what = e.d.what, key = (e.d.plan || 'dec2026') + '|' + e.d.m + '|' + e.d.day, b = S.bibleBy[key] || (S.bibleBy[key] = {});
+      var b = S.bibleBy[key] || (S.bibleBy[key] = {});
       if (what === 'read' || what === 'pray') { if (b[what]) e.lost = true; else b[what] = e; }
       else if (what === 'note') b.note = e;
     });
@@ -275,34 +309,68 @@
   };
 
   JF.stats = function (S, mid) {
+    // Events before the cutover are legacy coins. Without a cutover everything is legacy, so the old math is unchanged.
+    var cut = S.econ ? S.econFrom : Infinity, cutDay = S.econ ? JF.dayOf(cut) : '9999-12-31';
     var ok = S.dones.filter(function (e) { return e.d.m === mid && e.st === 'ok'; });
-    var earned = 0; ok.forEach(function (e) { earned += Number(e.d.c) || 0; });
+    var earned = 0, xp = 0, stars = 0, money = 0;
+    ok.forEach(function (e) {
+      var c = Number(e.d.c) || 0;
+      if (e.ts < cut) { earned += c; xp += c; return; }
+      var k = JF.doneKind(S, e), s = JF.doneStars(k, c);
+      stars += s; xp += s; if (k === 'job') money += c;
+    });
+    var jarIn = { give: 0, save: 0, spend: 0 }, jarOut = { give: 0, save: 0, spend: 0 };
     var bonus = 0, plusBonus = 0;
-    S.bonuses.forEach(function (e) { if (e.d.m === mid) { var c = Number(e.d.c) || 0; bonus += c; if (c > 0) plusBonus += c; } });
-    // Bible time coins and days (a day counts when the kid read or prayed that plan day, even if it was caught up later)
-    var bibleC = 0, bdays = {};
+    S.bonuses.forEach(function (e) {
+      if (e.d.m !== mid) return;
+      var c = Number(e.d.c) || 0;
+      if (e.ts < cut) { bonus += c; if (c > 0) { plusBonus += c; xp += c; } }
+      else if (e.d.cur === 'money') { if (jarIn[e.d.jar] != null) jarIn[e.d.jar] += c; else money += c; }
+      else { stars += c; if (c > 0) xp += c; }
+    });
+    // Bible time (a day counts when the kid read or prayed that plan day, even if it was caught up later)
+    var bibleC = 0, legBible = 0, bdays = {};
     for (var bk in S.bibleBy) {
       var bp = bk.split('|'); if (bp[1] !== mid) continue;
       var bpl = JF.plan(bp[0]);
       if (bpl && (bp[2] < bpl.from || bp[2] > bpl.to)) continue; // only days of the plan count
       if (bp[2] > S.today) continue; // a day that has not come yet never counts
       var bb = S.bibleBy[bk];
-      if (bb.read) { bibleC += JF.BIBLE_COINS.read; bdays[bp[2]] = 1; }
-      if (bb.pray) { bibleC += JF.BIBLE_COINS.pray; bdays[bp[2]] = 1; }
+      ['read', 'pray'].forEach(function (w) {
+        if (!bb[w]) return;
+        var c = JF.BIBLE_COINS[w]; bibleC += c; xp += c; bdays[bp[2]] = 1;
+        if (bb[w].ts < cut) legBible += c; else stars += c;
+      });
     }
     var blist = Object.keys(bdays).sort(), bbest = 0, brun = 0, bprev = null;
     blist.forEach(function (d) { brun = bprev && JF.daysBetween(bprev, d) === 1 ? brun + 1 : 1; if (brun > bbest) bbest = brun; bprev = d; });
     var bcur = 0, bstart = bdays[S.today] ? S.today : bdays[JF.addDays(S.today, -1)] ? JF.addDays(S.today, -1) : null;
     if (bstart) { var bd0 = bstart; while (bdays[bd0]) { bcur++; bd0 = JF.addDays(bd0, -1); } }
-    var spent = 0; S.buys.forEach(function (e) { if (e.d.m === mid && e.st !== 'refunded') spent += Number(e.d.c) || 0; });
-    var paid = 0, paidRp = 0; S.cash.forEach(function (e) { if (e.d.m === mid) { paid += Number(e.d.c) || 0; paidRp += Number(e.d.rp) || 0; } });
-    // streaks from days with at least one approved quest
+    var spent = 0, starSpent = 0;
+    S.buys.forEach(function (e) {
+      if (e.d.m !== mid || e.st === 'refunded') return;
+      var c = Number(e.d.c) || 0;
+      if (e.ts < cut) spent += c; else starSpent += c;
+    });
+    var paid = 0, paidRp = 0;
+    S.cash.forEach(function (e) {
+      if (e.d.m !== mid) return;
+      var c = Number(e.d.c) || 0; paidRp += Number(e.d.rp) || 0;
+      if (e.ts < cut) paid += c; else jarOut[jarOut[e.d.jar] != null ? e.d.jar : 'spend'] += c;
+    });
+    var divided = 0;
+    S.jars.forEach(function (e) {
+      if (e.d.m !== mid || e.ts < cut) return;
+      ['give', 'save', 'spend'].forEach(function (j) { var c = Math.max(0, Math.round(Number(e.d[j]) || 0)); jarIn[j] += c; divided += c; });
+    });
+    // streaks from days with at least one quest done; bonus days before the cutover day are legacy coins
     var days = {}; ok.forEach(function (e) { days[e.d.day] = 1; });
     var list = Object.keys(days).sort();
-    var streakBonus = 0, best = 0, run = 0, prev = null, hits = [];
+    var streakBonus = 0, legStreak = 0, best = 0, run = 0, prev = null, hits = [];
     list.forEach(function (d) {
       run = prev && JF.daysBetween(prev, d) === 1 ? run + 1 : 1;
-      if (JF.STREAK_BONUS[run]) { streakBonus += JF.STREAK_BONUS[run]; hits.push({ day: d, n: run, c: JF.STREAK_BONUS[run] }); }
+      var sb = JF.STREAK_BONUS[run];
+      if (sb) { streakBonus += sb; xp += sb; hits.push({ day: d, n: run, c: sb }); if (d < cutDay) legStreak += sb; else stars += sb; }
       if (run > best) best = run;
       prev = d;
     });
@@ -310,27 +378,77 @@
     var t = S.today, y = JF.addDays(t, -1);
     var start = days[t] ? t : days[y] ? y : null;
     if (start) { var d0 = start; while (days[d0]) { cur++; d0 = JF.addDays(d0, -1); } }
-    var xp = earned + bibleC + plusBonus + streakBonus;
-    var coins = earned + bibleC + bonus + streakBonus - spent - paid;
+    var legacy = earned + legBible + bonus + legStreak - spent - paid;
+    var jars = JF.jarBalance(legacy + money - divided, jarIn, jarOut);
+    var coins = S.econ ? jars.total : legacy;
+    if (!S.econ) stars = coins;
     var lv = JF.level(xp);
     var early = ok.some(function (e) { var h = JF.hourOf(e.ts); return h >= 3 && h < 7; });
-    var bounty = ok.some(function (e) { var q = S.recs.quest[e.d.q]; return q && q.who === 'any'; });
+    var bounty = ok.some(function (e) { return JF.isBounty(S.recs.quest[e.d.q]); });
     var goal = S.goals.filter(function (g) { return g.m === mid; })[0] || null;
-    var rp = coins * S.coinRp;
+    var rp = coins * S.coinRp, goalHave = (S.econ ? jars.save : coins) * S.coinRp;
     var badges = {
       first: ok.length >= 1, q10: ok.length >= 10, q50: ok.length >= 50, q100: ok.length >= 100,
       s3: best >= 3, s7: best >= 7, s14: best >= 14, s30: best >= 30, early: early, bounty: bounty,
       shop: S.buys.some(function (e) { return e.d.m === mid && e.st !== 'refunded'; }),
-      saver: !!(goal && Number(goal.rp) > 0 && rp >= Number(goal.rp)) || S.goals.some(function (g) { return g.m === mid && g.reached; }),
+      saver: !!(goal && Number(goal.rp) > 0 && goalHave >= Number(goal.rp)) || S.goals.some(function (g) { return g.m === mid && g.reached; }),
       l5: lv.lvl >= 5, l10: lv.lvl >= 10,
       b7: bbest >= 7, b14: bbest >= 14, b31: blist.length >= (JF.plan() ? JF.plan().days.length : 31)
     };
     return {
       done: ok.length, earned: earned, bibleCoins: bibleC, bibleDays: blist.length, bibleStreak: bcur, bibleBest: bbest, xp: xp, coins: coins, rp: rp, spent: spent, paid: paid, paidRp: paidRp,
+      legacy: legacy, stars: S.econ ? stars - starSpent : stars, starSpent: starSpent, jars: jars, goalHave: goalHave,
       streak: cur, doneToday: !!days[t], best: best, streakBonus: streakBonus, hits: hits, lv: lv, badges: badges, goal: goal,
       nextBonus: (function () { for (var k in JF.STREAK_BONUS) if (+k > cur) return { at: +k, c: JF.STREAK_BONUS[k] }; return null; })()
     };
   };
+
+  /* ---------- jars ---------- */
+  // Money in coins per jar. A jar can never be negative: a shortfall (a job sent back after dividing, for example)
+  // is taken from Unsorted, then Spend, then Save, then Give.
+  JF.jarBalance = function (unsorted, jarIn, jarOut) {
+    var o = { unsorted: unsorted, spend: jarIn.spend - jarOut.spend, save: jarIn.save - jarOut.save, give: jarIn.give - jarOut.give };
+    var order = ['unsorted', 'spend', 'save', 'give'], debt = 0;
+    order.forEach(function (k) { if (o[k] < 0) { debt -= o[k]; o[k] = 0; } });
+    order.forEach(function (k) { var x = Math.min(o[k], debt); o[k] -= x; debt -= x; });
+    o.total = o.unsorted + o.give + o.save + o.spend;
+    return o;
+  };
+  function num(v, def) { return v == null || v === '' || isNaN(+v) ? def : +v; }
+  // Default split in percent. Give is always at least 10.
+  JF.jarSplit = function (set) {
+    set = set || {};
+    var g = Math.round(Math.max(10, Math.min(100, num(set.jarGive, 10))));
+    var s = Math.round(Math.max(0, Math.min(100 - g, num(set.jarSave, 30))));
+    return { give: g, save: s, spend: 100 - g - s };
+  };
+  JF.giveMin = function (m) { return Math.ceil(Math.max(0, m) * 0.1); };
+  // Divides m coins by a split: Give rounded up (at least 10%), Save rounded down, the rest into Spend.
+  JF.splitMoney = function (m, split) {
+    m = Math.max(0, Math.floor(Number(m) || 0)); split = split || JF.jarSplit({});
+    var give = Math.min(m, Math.max(JF.giveMin(m), Math.ceil(m * split.give / 100)));
+    var save = Math.min(m - give, Math.floor(m * split.save / 100));
+    return { give: give, save: save, spend: m - give - save };
+  };
+  // '' when a division is fine, otherwise why not.
+  JF.jarCheck = function (m, p) {
+    var ks = ['give', 'save', 'spend'];
+    if (!p || ks.some(function (k) { return !(Number(p[k]) >= 0) || Math.floor(p[k]) !== Number(p[k]); })) return 'Each jar needs a whole amount, zero or more.';
+    if (p.give + p.save + p.spend !== m) return 'The jars must add up to all the money.';
+    if (p.give < JF.giveMin(m)) return 'Give needs at least 10%.';
+    return '';
+  };
+  JF.JAR_NAMES = { give: 'Give', save: 'Save', spend: 'Spend' };
+  // '' when a parent can take c coins out of a jar, otherwise why not.
+  JF.cashCheck = function (st, jar, c, coinRp) {
+    if (!st || !st.jars || JF.JAR_NAMES[jar] == null) return 'Pick a jar first.';
+    c = Number(c);
+    if (!(c > 0) || Math.floor(c) !== c) return 'Type how much to give out.';
+    if (c > st.jars[jar]) return 'The ' + JF.JAR_NAMES[jar] + ' jar only has ' + JF.rp(st.jars[jar] * (coinRp || 100)) + '.';
+    return '';
+  };
+  JF.littlesOf = function (S, mid) { return S.littles.filter(function (l) { return l.m === mid; }).sort(function (a, b) { return a._ts - b._ts; }); };
+  JF.LITTLE_DO = [['fed', '🍼', 'Fed'], ['hug', '🤗', 'Hugged'], ['bed', '🛏️', 'Tucked in']];
 
   // Quests for one member on one day, with status.
   JF.questsFor = function (S, m, day) {
@@ -341,15 +459,16 @@
       if (!JF.assigned(q, m)) return;
       if (!JF.repOn(q.rep, day)) return;
       if (q.from && day < q.from) return;
-      var mine, taken = null;
+      if (JF.askKind(q) === 'little' && !JF.littlesOf(S, m.id).length) return; // only for kids who have little ones
+      var any = JF.isBounty(q), mine, taken = null;
       if (q.rep === 'once') {
-        mine = S.dones.filter(function (e) { return e.d.q === q.id && (q.who === 'any' || e.d.m === m.id) && e.st !== 'no' && e.st !== 'lost'; });
-        if (q.who === 'any' && mine.length && mine[0].d.m !== m.id) taken = mine[0];
+        mine = S.dones.filter(function (e) { return e.d.q === q.id && (any || e.d.m === m.id) && e.st !== 'no' && e.st !== 'lost'; });
+        if (any && mine.length && mine[0].d.m !== m.id) taken = mine[0];
         var okd = mine.filter(function (e) { return e.st === 'ok'; });
         if (okd.length && okd[okd.length - 1].d.day !== day) return; // finished on an earlier day
       } else {
-        mine = S.dones.filter(function (e) { return e.d.q === q.id && e.d.day === day && (q.who === 'any' || e.d.m === m.id) && e.st !== 'no' && e.st !== 'lost'; });
-        if (q.who === 'any' && mine.length && mine[0].d.m !== m.id) taken = mine[0];
+        mine = S.dones.filter(function (e) { return e.d.q === q.id && e.d.day === day && (any || e.d.m === m.id) && e.st !== 'no' && e.st !== 'lost'; });
+        if (any && mine.length && mine[0].d.m !== m.id) taken = mine[0];
       }
       var rej = S.dones.filter(function (e) { return e.d.q === q.id && e.d.m === m.id && e.st === 'no' && (q.rep === 'once' || e.d.day === day); });
       var last = mine.length ? mine[mine.length - 1] : null;
@@ -360,10 +479,22 @@
     return out;
   };
 
-  // Family co-op goal progress: coins earned by all kids from approved quests since the goal started.
+  // Family co-op goal progress. With the money system: stars all kids earned from quests and Bible time since the goal started.
+  // Without it: coins from quests, as before.
   JF.fgoalProgress = function (S, g) {
     var n = 0;
-    S.dones.forEach(function (e) { if (e.st === 'ok' && (!g.from || e.d.day >= g.from)) n += Number(e.d.c) || 0; });
+    S.dones.forEach(function (e) {
+      if (e.st !== 'ok' || (g.from && e.d.day < g.from)) return;
+      n += !S.econ || e.ts < S.econFrom ? Number(e.d.c) || 0 : JF.doneStars(JF.doneKind(S, e), e.d.c);
+    });
+    if (S.econ) {
+      for (var k in S.bibleBy) {
+        var p = k.split('|'), b = S.bibleBy[k];
+        if ((g.from && p[2] < g.from) || p[2] > S.today) continue;
+        if (b.read) n += JF.BIBLE_COINS.read;
+        if (b.pray) n += JF.BIBLE_COINS.pray;
+      }
+    }
     return { n: n, pct: Math.min(1, n / Math.max(1, Number(g.target) || 1)) };
   };
 
@@ -423,14 +554,17 @@
   };
   // Some quests ask something after they are done: a thank-you pick or "who did you help".
   JF.askKind = function (q) {
-    if (q.ask === 'thanks' || q.ask === 'help') return q.ask;
+    if (q.ask === 'thanks' || q.ask === 'help' || q.ask === 'little') return q.ask;
+    if (q.id === 'qlittle') return 'little';
     if (q.ask === 'none') return '';
     var t = String(q.title || '');
     return /pray before bed/i.test(t) ? 'thanks' : /help someone/i.test(t) ? 'help' : '';
   };
   JF.THANKS = [['family', '👨‍👩‍👧‍👦', 'family'], ['food', '🍚', 'food'], ['school', '🏫', 'school'], ['friends', '🧑‍🤝‍🧑', 'friends'], ['church', '⛪', 'church'], ['cat', '🐱', 'our cat']];
   // The starter quest for helping someone. New families get it from the seed, older families get it once from a parent's phone.
-  JF.helpQuest = function (ord) { return { id: 'qhelp', title: 'Help someone today', emoji: '🤝', c: 10, who: 'all', rep: 'daily', part: 'day', on: 1, ord: ord || 0, ask: 'help' }; };
+  JF.helpQuest = function (ord) { return { id: 'qhelp', title: 'Help someone today', emoji: '🤝', c: 10, kind: 'duty', who: 'all', rep: 'daily', part: 'day', on: 1, ord: ord || 0, ask: 'help' }; };
+  // Taking care of the kids' own plush "little ones". Always per kid, never a bounty.
+  JF.littleQuest = function (ord) { return { id: 'qlittle', title: 'Take care of my little ones', emoji: '🧸', c: 5, kind: 'duty', who: 'all', rep: 'daily', part: 'morning', on: 1, ord: ord || 0, ask: 'little' }; };
   // A kid's own text for a thank-you or a note, kept short and plain.
   JF.clean = function (t, n) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, n || 200); };
 
