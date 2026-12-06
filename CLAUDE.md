@@ -11,3 +11,4 @@ The repo is public: never put names, birthdays, photos, tokens or any family dat
 - Tap targets at least 44 px, safe areas respected, works on iPhone portrait and iPad portrait and landscape.
 - Run `node tests/core.test.js` before pushing.
 - Small commits with plain messages.
+- The live site is served from the `gh-pages` branch. After pushing `main`, also run `git push origin main:gh-pages` so the change goes live.
