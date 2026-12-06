@@ -551,7 +551,7 @@
     var head = pn.state === 'in' ? 'Today\'s family question' : pn.state === 'before' ? 'Starts ' + fmtDay(pl.from, { day: 'numeric', month: 'long' }) : 'December plan finished';
     return '<div class="card" style="border:3px solid color-mix(in srgb,var(--pri) 40%,transparent)"><div class="row" style="margin-bottom:6px"><span style="font-size:34px" aria-hidden="true">' + esc(pn.d.emoji) + '</span><div class="grow"><div class="mute small" style="font-weight:800">' + head + '</div><h3>' + esc(pn.d.title) + '</h3></div></div>' +
       '<p style="font-size:19px;font-weight:700;line-height:1.4;margin:6px 0 12px">' + esc(pn.d.family) + '</p>' + rows +
-      '<button class="btn wide" data-a="bfam" style="margin-top:12px">Read today\'s together</button></div>';
+      '<button class="btn wide" data-a="bfam" style="margin-top:12px">Read today\'s together</button>' + selfBtn(true) + '</div>';
   }
   function parentHome() {
     var needs = '';
@@ -617,7 +617,7 @@
     var pn = planNow(), verse = pn.d.verse;
     var top = '<div class="verse b"><div class="small" style="font-weight:800;opacity:.85;margin-bottom:8px">' + (pn.state === 'in' ? 'Today\'s verse' : pn.state === 'before' ? 'The plan starts ' + esc(fmtDay(pl.from, { day: 'numeric', month: 'long' })) : 'Last day of the plan') + ' · ' + esc(pn.d.title) + '</div><q>' + esc(JF.verseText(verse.t)) + '</q><div class="ref">' + esc(verse.ref) + '</div></div>' +
       '<div class="fam"><b>Family talk tonight</b><p>' + esc(pn.d.family) + '</p></div>' +
-      '<button class="btn wide" data-a="bfam" style="margin-bottom:6px">Read today\'s together</button>';
+      '<button class="btn wide" data-a="bfam" style="margin-bottom:6px">Read today\'s together</button>' + selfBtn(false);
     var cards = S.kids.map(function (k) {
       var st = S.stats[k.id], ver = JF.readVer(k, S.today), cells = pl.days.map(function (d, i) {
         var b = JF.bibleOf(S, k.id, d.day), n = (b.read ? 1 : 0) + (b.pray ? 1 : 0), fut = d.day > S.today;
@@ -677,6 +677,47 @@
   function openBible(day, fam) {
     hush(); V.screen = 'bible'; V.bible = { day: day || null, fam: !!fam || isParent() }; V.stripFix = true; window.scrollTo(0, 0); render();
   }
+  function selfBtn(top) { return isParent() ? '<button class="btn alt wide" data-a="bself" style="margin-top:' + (top ? '8' : '0') + 'px;margin-bottom:6px">Read on my own</button>' : ''; }
+  function openSelf() {
+    hush(); V.screen = 'bible'; V.bible = { day: null, fam: true, self: true }; V.stripFix = true; window.scrollTo(0, 0); render();
+  }
+  function noteKey(day) { return 'jf-deep-note|' + day; }
+  function noteGet(day) { try { return localStorage.getItem(noteKey(day)) || ''; } catch (e) { return ''; } }
+  function noteSave(day, t, quiet) {
+    try {
+      if (t) localStorage.setItem(noteKey(day), t); else localStorage.removeItem(noteKey(day));
+      var h = U.$('#deepHint'); if (h) h.textContent = t ? 'Saved on this iPhone/iPad only' : 'Stays on this iPhone/iPad only';
+      var s = U.$('#deepSaved'); if (s) s.style.display = t ? '' : 'none';
+      if (!quiet) U.toast(t ? 'Saved on this device' : 'Note cleared');
+    } catch (e) { U.toast('The note could not be saved on this device. Storage may be full or blocked.', true); }
+  }
+  function deepNote(s) { return esc(s).replace(/\*([^*\n]+)\*/g, '<em>$1</em>'); }
+  function selfScreen(pl, head) {
+    var pn = planNow(), day = V.bible.day || pn.day || pl.days[pn.state === 'after' ? pl.days.length - 1 : 0].day;
+    var pd = JF.planDay(pl, day) || JF.planDay(pl, pl.days[0].day), d = pd.d; day = d.day;
+    var strip = stampsFor(pl, [me()], day);
+    var titleCard = '<div class="bt" style="--c:' + col(me()) + ';margin-bottom:14px"><span class="kick">📖 Day ' + (pd.i + 1) + ' of ' + pl.days.length + ' · On my own</span><div class="main" style="margin-bottom:0"><div class="big" aria-hidden="true">' + esc(d.emoji) + '</div><div class="grow"><h2>' + esc(d.title) + '</h2><div class="ref">' + esc(d.ref) + '</div></div></div></div>';
+    var X = window.JFDeep, e = X && X[day], body;
+    if (!e) body = '<div class="card"><p style="font-weight:650;margin:0">' + (X ? 'The study notes for this day are not written yet.' : 'The study notes for this day did not load. Close JFam and open it again while online.') + '</p></div>';
+    else {
+      var sec = function (cls, lab, inner) { return '<div class="sticker ' + cls + '"><span class="lab">' + lab + '</span>' + inner + '</div>'; };
+      body = sec('story', '🏛️ Background', '<p>' + deepNote(e.context) + '</p>') +
+        sec('think', '🔍 Verse by verse', (e.verses || []).map(function (x) { return '<p><b>' + esc(x.v) + '</b> ' + deepNote(x.note) + '</p>'; }).join('')) +
+        sec('doit', '✝️ Pointing to Jesus', '<p>' + deepNote(e.jesus) + '</p>') +
+        sec('ask', '🕯️ Dwell', '<ol style="margin:0;padding-left:22px">' + (e.dwell || []).map(function (q) { return '<li style="margin:6px 0">' + deepNote(q) + '</li>'; }).join('') + '</ol>') +
+        sec('pray', '🙏 Pray', '<p>' + deepNote(e.pray) + '</p>');
+    }
+    var note = noteGet(day);
+    var mine = '<div class="sticker think"><span class="lab">✍️ My notes</span><textarea id="deepnote" data-day="' + esc(day) + '" placeholder="Write what stood out to you." aria-label="My notes" maxlength="4000">' + esc(note) + '</textarea><div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn sm alt" data-a="bselfsave" data-d="' + esc(day) + '">Save</button><span id="deepSaved" class="small mute" style="font-weight:800;' + (note ? '' : 'display:none') + '">Saved</span></div><div id="deepHint" class="small mute" style="font-weight:650;margin-top:6px">' + (note ? 'Saved on this iPhone/iPad only' : 'Stays on this iPhone/iPad only') + '</div></div>';
+    var key = '<div class="verse b"><div class="small" style="font-weight:800;opacity:.85;margin-bottom:8px">Key verse</div><q>' + esc(JF.verseText(d.verse.t)) + '</q><div class="ref">' + esc(d.verse.ref) + '</div></div>';
+    return '<div style="max-width:760px;margin:0 auto">' + head('On my own') + strip + titleCard + key + passageHtml(d) + body + mine + '</div>';
+  }
+  var deepTimer = null;
+  document.addEventListener('input', function (ev) {
+    var t = ev.target; if (!t || t.id !== 'deepnote') return;
+    clearTimeout(deepTimer); var day = t.getAttribute('data-day'), val = t.value;
+    deepTimer = setTimeout(function () { noteSave(day, val, true); }, 700);
+  });
   function closeBible() { hush(); V.screen = null; V.bible = null; window.scrollTo(0, 0); render(); }
   function stampsFor(pl, kids, sel) {
     return '<div class="strip" role="group" aria-label="Days of the plan">' + pl.days.map(function (d, i) {
@@ -748,6 +789,7 @@
     var pl = planAll(), m = me(), fam = V.bible.fam;
     var head = function (t) { return '<div class="bhead"><button class="back" data-a="bback" aria-label="Back">‹ Back</button><h1>' + esc(t) + '</h1></div>'; };
     if (!pl) return '<div style="max-width:760px;margin:0 auto">' + head('Bible time') + '<div class="card"><div class="empty"><span class="big">📖</span>The Bible plan did not load on this device. Close JFam and open it again while online.</div></div></div>';
+    if (V.bible.self) return selfScreen(pl, head);
     var kids = fam ? S.kids : [m], young = !fam && JF.readVer(m, S.today) === 'younger';
     var pn = planNow(), day = V.bible.day, listMode = false;
     if (!day) { if (pn.state === 'after') listMode = true; else day = pn.day; }
@@ -1477,6 +1519,8 @@
     hear: function (d) { sayOnce(d.t); },
     bopen: function () { openBible(null, false); },
     bfam: function () { openBible(null, true); },
+    bself: function () { if (!isParent()) return; openSelf(); },
+    bselfsave: function (d) { var t = U.$('#deepnote'); noteSave(d.d, t ? t.value : '', false); },
     bback: function () { closeBible(); },
     bday: function (d) { hush(); V.bible.day = d.d; V.stripFix = true; window.scrollTo(0, 0); render(); },
     btap: function (d) { bibleTap(d.w, d.d); },

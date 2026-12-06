@@ -1,5 +1,5 @@
-const V='jfam-v15';
-const SHELL=['./','index.html','manifest.webmanifest','css/app.css','js/core.js','js/seed.js','js/plan-dec2026.js','js/ui.js','js/store.js','js/app.js','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png'];
+const V='jfam-v16';
+const SHELL=['./','index.html','manifest.webmanifest','css/app.css','js/core.js','js/seed.js','js/plan-dec2026.js','js/plan-dec2026-deep.js','js/ui.js','js/store.js','js/app.js','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png'];
 // Saved files are keyed by their address without the ?v=N part, so a version bump can never serve an old file next to a new one.
 const key=u=>{const x=new URL(u,self.location.href);x.search='';x.hash='';return x.href};
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(SHELL.map(u=>fetch(new Request(u,{cache:'reload'})).then(r=>{if(r&&r.ok)return c.put(key(u),r)}).catch(()=>{})))));self.skipWaiting()});
