@@ -437,7 +437,7 @@
     var cells = ['give', 'save', 'spend'].map(function (k) {
       return '<div class="jar ' + k + (anim ? ' fillup' : '') + '"><div class="jic" style="--f:' + Math.round(j[k] / top * 100) + '%"><span aria-hidden="true">' + JAR[k][0] + '</span></div><b class="num">' + esc(rpOf(j[k])) + '</b><span>' + JAR[k][1] + '</span></div>';
     }).join('');
-    var un = j.unsorted > 0 ? (forParent ? '<p class="small" style="font-weight:750;margin:10px 0 0">💰 ' + esc(rpOf(j.unsorted)) + ' not divided yet</p>'
+    var un = j.unsorted > 0 ? (forParent ? '<button class="btn wide divide" data-a="divide" data-m="' + esc(m.id) + '">💰 Divide with ' + esc(m.name) + ' · ' + esc(rpOf(j.unsorted)) + '</button>'
       : '<button class="btn wide divide" data-a="divide" data-m="' + esc(m.id) + '">💰 Divide my money · ' + esc(rpOf(j.unsorted)) + '</button>') : '';
     return '<div class="card jars-card' + (sm ? ' big' : '') + '"><div class="row" style="margin-bottom:10px"><h3 class="grow">' + (forParent ? 'Money jars' : 'My money') + '</h3>' + (j.unsorted > 0 ? '<span class="tag wait">💰 ' + esc(rpOf(j.unsorted)) + ' to divide</span>' : '') + '</div><div class="jars">' + cells + '</div>' + un + '</div>';
   }
@@ -658,7 +658,7 @@
     var ver = JF.readVer(k, S.today), sm = JF.simple(k, S.today);
     var line1 = E ? '⭐ ' + st.stars + ' stars · ' + esc(rpOf(st.coins)) + ' in jars · 🔥 ' + st.streak + ' days · ' + st.done + ' quests done' : '🪙 ' + st.coins + ' coins = ' + esc(JF.rp(st.rp)) + ' · 🔥 ' + st.streak + ' days · ' + st.done + ' quests done';
     var body = '<div class="row" style="margin-bottom:6px">' + av(k, 'lg') + '<div class="grow"><b style="font-size:19px">Level ' + st.lv.lvl + ' ' + esc(st.lv.title) + '</b><div class="mute small num">' + line1 + '</div><div class="mute small num">📖 ' + st.bibleStreak + ' Bible days in a row · ' + st.bibleDays + ' days done</div><div class="mute small num">' + (E ? 'Given out so far ' : 'Paid out so far: ') + esc(JF.rp(st.paidRp)) + '</div></div></div>' +
-      (E ? '<div style="margin-top:12px">' + jarsCard(k, true) + '</div><div class="foot" style="margin-top:0;flex-wrap:wrap"><button class="btn alt" data-x="bonus">⭐ Bonus</button><button class="btn alt" data-x="pay">💵 Give money out</button><button class="btn alt" data-x="saving">🐷 Saving bonus</button></div>' + '<div style="margin-top:12px">' + goalCard(k, true) + '</div>'
+      (E ? '<div style="margin-top:12px">' + jarsCard(k, true) + '</div><div class="foot" style="margin-top:0;flex-wrap:wrap"><button class="btn alt" data-x="bonus">⭐ Bonus</button><button class="btn alt" data-x="pay">💵 Give money out</button><button class="btn alt" data-x="saving">🐷 Saving bonus</button><button class="btn alt" data-x="reward">🎁 Get a reward</button></div>' + '<div style="margin-top:12px">' + goalCard(k, true) + '</div>'
         : '<div class="foot" style="margin-top:12px"><button class="btn alt" data-x="bonus">⭐ Bonus</button><button class="btn alt" data-x="pay">💵 Pay out</button></div>') +
       '<label class="f">Bible reading</label>' + U.chips('read', [['older', 'Big kid'], ['younger', 'Little kid']], ver) +
       '<label class="f">How JFam looks for ' + esc(k.name) + '</label>' + U.chips('simple', [['0', E ? 'Full, levels and jars' : 'Full, levels and coins'], ['1', 'Simple, pictures and stars']], sm ? '1' : '0') +
@@ -676,11 +676,13 @@
     U.$('[data-x="bonus"]', v).onclick = function () { bonusSheet(id); };
     U.$('[data-x="pay"]', v).onclick = function () { paySheet(id); };
     var sv = U.$('[data-x="saving"]', v); if (sv) sv.onclick = function () { savingSheet(id); };
+    var rw = U.$('[data-x="reward"]', v); if (rw) rw.onclick = function () { rewardPick(id); };
     v.addEventListener('click', function (e) {
       var b = e.target.closest('[data-a="markdone"]'); if (b) { markDone(b.getAttribute('data-q'), b.getAttribute('data-m')); kidSheet(id); return; }
       var r = e.target.closest('[data-a="reject"]'); if (r) { rejectSheet(r.getAttribute('data-e'), function () { kidSheet(id); }); return; }
       var al = e.target.closest('[data-a="addlittle"]'); if (al) { littleEdit(id, null); return; }
       var el = e.target.closest('[data-a="editlittle"]'); if (el) { littleEdit(id, S.recs.little[el.getAttribute('data-v')]); return; }
+      var dv = e.target.closest('[data-a="divide"]'); if (dv) { divideSheet(id); return; }
       var go = e.target.closest('[data-a="goal"]'); if (go) { goalSheet(id, go.getAttribute('data-g')); return; }
       var gb = e.target.closest('[data-a="goalbuy"]'); if (gb) goalBuySheet(id, gb.getAttribute('data-g'));
     });
@@ -1236,6 +1238,40 @@
     };
     var d = U.$('[data-x="del"]', v); if (d) d.onclick = function () { U.confirm('Delete this reward?', '"' + r.title + '" leaves the shop.', 'Delete', function () { var o = copy(r); o.del = 1; ST.rec('reward', o); }); };
   }
+  // A kid gets a reward with their stars. mid is the kid; a parent can do it for them from the kid's sheet.
+  function buyFor(rid, mid) {
+      var kid = S.byId[mid], forKid = mid !== ST.me;
+      var r = S.recs.reward[rid], st = S.stats[mid]; if (!r || !kid) return;
+      var cost = Number(r.c) || 0, E = econ();
+      var v = U.sheet('Get this reward?', '<div style="text-align:center"><div style="font-size:64px">' + esc(r.emoji || '🎁') + '</div><h2>' + esc(kidText(r.title)) + '</h2><p class="mute" style="font-weight:700">Costs ' + cost + ' ' + unitW(kid, cost) + '. ' + (forKid ? esc(kid.name) + ' will have ' : 'You will have ') + (bal(st) - cost) + ' left.</p></div><div class="foot"><button class="btn alt" data-close>Not now</button><button class="btn" data-x="yes">Yes, get it</button></div>');
+      U.$('[data-x="yes"]', v).onclick = function () {
+        // Look again right before saving: a sync may have changed the price or the coins since this sheet opened.
+        var F = JF.build(ST.log), fr = F.recs.reward[r.id], mine = F.stats[mid];
+        if (!fr || fr.del) { U.closeSheet(); U.toast('This reward is not in the shop any more.', true); return; }
+        var fc = Number(fr.c) || 0;
+        if (fc !== cost) { U.closeSheet(); U.toast('The price changed to ' + fc + ' ' + unitW(kid, fc) + '. Have another look.', true); return; }
+        var h = mine ? (F.econ ? mine.stars : mine.coins) : 0;
+        if (h < fc) { U.toast((forKid ? kid.name + ' needs ' : 'You need ') + (fc - h) + ' more ' + unitW(kid, fc - h) + ' for this.', true); return; }
+        var bd = { r: r.id, m: mid, c: fc, title: fr.title, emoji: fr.emoji || '🎁' }; if (F.econ) bd.cur = 'star';
+        ST.add('buy', bd); U.closeSheet(); if (forKid) U.toast(fr.title + ' for ' + kid.name + '. It is on your list to hand over.'); else U.celebrate(fr.emoji || '🎁', 'It\'s yours!', 'A parent will give it to you soon.');
+      };
+    }
+  // Parent: pick a reward from the shop for a kid, paid with the kid's stars.
+  function rewardPick(mid) {
+    var kid = S.byId[mid], st = S.stats[mid], have = bal(st);
+    var rs = S.rewards.filter(function (r) { return r.on !== 0; });
+    if (!rs.length) { U.toast('The shop is empty. Add rewards in the Shop tab first.', true); return; }
+    var v = U.sheet('Get a reward for ' + kid.name, '<p class="mute" style="font-weight:650;margin-top:0">' + esc(kid.name) + ' has ' + have + ' ' + unitW(kid, have) + '.</p><div class="shop">' + rs.map(function (r) {
+      var c = Number(r.c) || 0;
+      return '<button class="prize' + (c > have ? ' locked' : '') + '" data-r="' + esc(r.id) + '"><div class="em">' + esc(r.emoji || '🎁') + '</div><div class="t">' + esc(kidText(r.title)) + '</div><div class="row">' + cost(c, kid) + '</div></button>';
+    }).join('') + '</div>');
+    v.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-r]'); if (!b) return;
+      var r = S.recs.reward[b.getAttribute('data-r')], c = Number(r && r.c) || 0;
+      if (c > have) { U.toast(kid.name + ' needs ' + (c - have) + ' more ' + unitW(kid, c - have) + ' for this.', true); return; }
+      buyFor(r.id, mid);
+    });
+  }
   function goalSheet(mid, gid) {
     var list = (S.stats[mid].goals || []).map(function (x) { return x.g; });
     var g = gid && gid !== 'new' ? S.recs.goal[gid] : (!gid && list.length === 1 ? list[0] : null), isNew = !g;
@@ -1583,22 +1619,7 @@
     give: function (d) { ST.add('give', { e: d.e }); U.toast('Marked as handed over'); },
     refund: function (d) { U.confirm('Refund this reward?', econ() ? 'The stars go back to the child.' : 'The coins go back to the child.', 'Refund', function () { ST.add('rev', { e: d.e, ok: 0, why: 'Refunded' }); }); },
     kid: function (d) { kidSheet(d.v); },
-    buy: function (d) {
-      var r = S.recs.reward[d.v], st = S.stats[ST.me]; if (!r) return;
-      var cost = Number(r.c) || 0, E = econ();
-      var v = U.sheet('Get this reward?', '<div style="text-align:center"><div style="font-size:64px">' + esc(r.emoji || '🎁') + '</div><h2>' + esc(kidText(r.title)) + '</h2><p class="mute" style="font-weight:700">Costs ' + cost + ' ' + unitW(me(), cost) + '. You will have ' + (bal(st) - cost) + ' left.</p></div><div class="foot"><button class="btn alt" data-close>Not now</button><button class="btn" data-x="yes">Yes, get it</button></div>');
-      U.$('[data-x="yes"]', v).onclick = function () {
-        // Look again right before saving: a sync may have changed the price or the coins since this sheet opened.
-        var F = JF.build(ST.log), fr = F.recs.reward[r.id], mine = F.stats[ST.me];
-        if (!fr || fr.del) { U.closeSheet(); U.toast('This reward is not in the shop any more.', true); return; }
-        var fc = Number(fr.c) || 0;
-        if (fc !== cost) { U.closeSheet(); U.toast('The price changed to ' + fc + ' ' + unitW(me(), fc) + '. Have another look.', true); return; }
-        var h = mine ? (F.econ ? mine.stars : mine.coins) : 0;
-        if (h < fc) { U.toast('You need ' + (fc - h) + ' more ' + unitW(me(), fc - h) + ' for this.', true); return; }
-        var bd = { r: r.id, m: ST.me, c: fc, title: fr.title, emoji: fr.emoji || '🎁' }; if (F.econ) bd.cur = 'star';
-        ST.add('buy', bd); U.closeSheet(); U.celebrate(fr.emoji || '🎁', 'It\'s yours!', 'A parent will give it to you soon.');
-      };
-    },
+    buy: function (d) { buyFor(d.v, ST.me); },
     goal: function (d) { goalSheet(d.m, d.g); },
     goalbuy: function (d) { goalBuySheet(d.m, d.g); },
     addreward: function () { rewardSheet(null); },
