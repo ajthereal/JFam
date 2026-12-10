@@ -385,23 +385,37 @@
     var lv = JF.level(xp);
     var early = ok.some(function (e) { var h = JF.hourOf(e.ts); return h >= 3 && h < 7; });
     var bounty = ok.some(function (e) { return JF.isBounty(S.recs.quest[e.d.q]); });
-    var goal = S.goals.filter(function (g) { return g.m === mid; })[0] || null;
     var rp = coins * S.coinRp, goalHave = (S.econ ? jars.save : coins) * S.coinRp;
+    var goals = JF.goalFill(S.goals.filter(function (g) { return g.m === mid && !g.reached; }), goalHave);
+    var goal = goals.length ? goals[0].g : null;
     var badges = {
       first: ok.length >= 1, q10: ok.length >= 10, q50: ok.length >= 50, q100: ok.length >= 100,
       s3: best >= 3, s7: best >= 7, s14: best >= 14, s30: best >= 30, early: early, bounty: bounty,
       shop: S.buys.some(function (e) { return e.d.m === mid && e.st !== 'refunded'; }),
-      saver: !!(goal && Number(goal.rp) > 0 && goalHave >= Number(goal.rp)) || S.goals.some(function (g) { return g.m === mid && g.reached; }),
+      saver: goals.some(function (x) { return x.done; }) || S.goals.some(function (g) { return g.m === mid && g.reached; }),
       l5: lv.lvl >= 5, l10: lv.lvl >= 10,
       b7: bbest >= 7, b14: bbest >= 14, b31: blist.length >= (JF.plan() ? JF.plan().days.length : 31)
     };
     return {
       done: ok.length, earned: earned, bibleCoins: bibleC, bibleDays: blist.length, bibleStreak: bcur, bibleBest: bbest, xp: xp, coins: coins, rp: rp, spent: spent, paid: paid, paidRp: paidRp,
       legacy: legacy, stars: S.econ ? stars - starSpent : stars, starSpent: starSpent, jars: jars, goalHave: goalHave,
-      streak: cur, doneToday: !!days[t], best: best, streakBonus: streakBonus, hits: hits, lv: lv, badges: badges, goal: goal,
+      streak: cur, doneToday: !!days[t], best: best, streakBonus: streakBonus, hits: hits, lv: lv, badges: badges, goal: goal, goals: goals,
       nextBonus: (function () { for (var k in JF.STREAK_BONUS) if (+k > cur) return { at: +k, c: JF.STREAK_BONUS[k] }; return null; })()
     };
   };
+
+  /* ---------- savings goals ---------- */
+  // A kid's goals in order (ord, then when set). The Save money fills the first goal, what is left goes on to the next.
+  JF.goalOrder = function (a, b) { return (Number(a.ord) || 0) - (Number(b.ord) || 0) || (a._ts || 0) - (b._ts || 0); };
+  JF.goalFill = function (goals, pot) {
+    var left = Math.max(0, Number(pot) || 0);
+    return goals.slice().sort(JF.goalOrder).map(function (g) {
+      var need = Math.max(1, Number(g.rp) || 0), have = Math.min(left, need);
+      left -= have;
+      return { g: g, have: have, need: need, pct: have / need, done: have >= need };
+    });
+  };
+  JF.GOAL_MAX = 5;
 
   /* ---------- jars ---------- */
   // Money in coins per jar. A jar can never be negative: a shortfall (a job sent back after dividing, for example)

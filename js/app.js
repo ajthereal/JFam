@@ -392,7 +392,7 @@
       else if (st.nextBonus && st.doneToday && st.nextBonus.at - st.streak <= 2) nudge = '<div class="banner info"><span class="grow">🔥 ' + (st.nextBonus.at - st.streak) + ' more day' + (st.nextBonus.at - st.streak > 1 ? 's' : '') + ' to a ' + st.nextBonus.at + '-day streak bonus of ' + st.nextBonus.c + ' ' + (econ() ? 'stars' : 'coins') + '.</span></div>';
     }
     var mine = myAgenda(m, 1);
-    var leftCol = bibleCard(m) + hud(m) + (econ() ? jarsCard(m) : '') + nudge + (econ() ? '' : '<div class="sec" style="margin-top:6px"><h2>Today\'s quests</h2><span class="mute small">' + (left ? left + ' left' : 'All done') + '</span></div>') + questList(m);
+    var leftCol = bibleCard(m) + hud(m) + (econ() ? jarsCard(m) : '') + goalCard(m) + nudge + (econ() ? '' : '<div class="sec" style="margin-top:6px"><h2>Today\'s quests</h2><span class="mute small">' + (left ? left + ' left' : 'All done') + '</span></div>') + questList(m);
     var right = nextTreatCard(m) + littleCard(m) + (mine && !sm ? '<div class="sec"><h2>Today for you</h2></div>' + mine : '') + fgoalCards();
     return '<div class="grid2"><div>' + leftCol + '</div><div>' + right + '</div></div>';
   }
@@ -490,21 +490,31 @@
   }
   function historyCard(m) { return '<div class="sec"><h2>My stars and money</h2></div><div class="card">' + histRows(historyOf(m.id), 15) + '</div>'; }
 
-  // A kid's savings goal. With the money system it is in Rp and only the Save jar counts. Before it, in coins.
-  function goalCard(m) {
-    var st = S.stats[m.id], g = st.goal, sm = simple(m);
-    if (econ()) {
-      if (!g) return isParent() ? '' : '<div class="card"><div class="row"><span style="font-size:34px">🐷</span><div class="grow"><h3>Saving for something?</h3><div class="mute small">Set a goal and watch your Save jar grow toward it.</div></div><button class="btn sm alt" data-a="goal" data-m="' + esc(m.id) + '">Set goal</button></div></div>';
-      var gr = Math.max(1, Number(g.rp) || 0), have = st.goalHave, gp = Math.min(1, have / gr);
-      return '<div class="card"><div class="row" style="margin-bottom:10px"><span style="font-size:34px">' + esc(g.emoji || '🐷') + '</span><div class="grow"><h3>' + esc(g.title) + '</h3><div class="mute small num">' + esc(JF.rp(Math.min(have, gr))) + ' of ' + esc(JF.rp(gr)) + ' in my Save jar</div></div><button class="iconbtn" data-a="goal" data-m="' + esc(m.id) + '" aria-label="Edit goal">✏️</button></div>' +
-        (sm ? stickerRow(gp) : '<div class="bar green"><i style="width:' + (gp * 100).toFixed(1) + '%"></i></div>') +
-        (gp >= 1 ? '<p class="small" style="margin:10px 0 0;font-weight:750">🎉 You reached it! Ask a parent to take it out of your Save jar.</p>' : '<p class="small mute" style="margin:8px 0 0;font-weight:650">' + esc(JF.rp(gr - have)) + ' more to go</p>') + '</div>';
+  // A kid's savings goals. With the money system they are in Rp and only the Save jar counts. Before it, in coins.
+  // The Save money fills the first goal, then the next. forParent is the parent's view of a kid.
+  function goalCard(m, forParent) {
+    var st = S.stats[m.id], list = st.goals || [], sm = simple(m) && !forParent, E = econ();
+    var amt = function (rp) { return E ? JF.rp(rp) : Math.ceil(rp / S.coinRp) + (sm ? ' stars' : ' coins'); };
+    var canAdd = !sm || E;
+    if (!list.length) {
+      if (forParent) return '<div class="card"><div class="row"><span style="font-size:30px">🐷</span><div class="grow"><h3>No savings goal yet</h3><div class="mute small">' + esc(m.name) + ' has not set one.</div></div><button class="btn sm alt" data-a="goal" data-m="' + esc(m.id) + '">Set one</button></div></div>';
+      if (isParent() || !canAdd) return '';
+      return '<div class="card"><div class="row"><span style="font-size:34px">🐷</span><div class="grow"><h3>Saving for something?</h3><div class="mute small">' + (E ? 'Set a goal and watch your Save jar grow toward it.' : 'Set a goal and watch your coins grow toward it.') + '</div></div><button class="btn sm alt" data-a="goal" data-m="' + esc(m.id) + '">Set goal</button></div></div>';
     }
-    if (!g) return isParent() || sm ? '' : '<div class="card"><div class="row"><span style="font-size:34px">🐷</span><div class="grow"><h3>Saving for something?</h3><div class="mute small">Set a goal and watch your coins grow toward it.</div></div><button class="btn sm alt" data-a="goal" data-m="' + esc(m.id) + '">Set goal</button></div></div>';
-    var need = Math.max(1, Math.ceil(Number(g.rp) / S.coinRp)), pct = Math.min(1, st.coins / need);
-    if (sm) return '<div class="card"><div class="row" style="margin-bottom:10px"><span style="font-size:40px">' + esc(g.emoji || '🐷') + '</span><div class="grow"><h3>' + esc(g.title) + '</h3></div></div>' + stickerRow(pct) + '<p style="margin:10px 0 0;font-weight:850;font-size:18px">' + (pct >= 1 ? '🎉 You did it!' : (need - st.coins) + ' more stars!') + '</p></div>';
-    return '<div class="card"><div class="row" style="margin-bottom:10px"><span style="font-size:34px">' + esc(g.emoji || '🐷') + '</span><div class="grow"><h3>' + esc(g.title) + '</h3><div class="mute small num">' + Math.min(st.coins, need) + ' of ' + need + ' coins</div></div><button class="iconbtn" data-a="goal" data-m="' + esc(m.id) + '" aria-label="Edit goal">✏️</button></div><div class="bar green"><i style="width:' + (pct * 100).toFixed(1) + '%"></i></div>' +
-      (pct >= 1 ? '<p class="small" style="margin:10px 0 0;font-weight:750">🎉 You reached it! Ask a parent to cash out.</p>' : '<p class="small mute" style="margin:8px 0 0;font-weight:650">' + (need - st.coins) + ' more coins to go</p>') + '</div>';
+    var rows = list.map(function (x, i) {
+      var g = x.g, edit = sm ? '' : '<button class="iconbtn" data-a="goal" data-m="' + esc(m.id) + '" data-g="' + esc(g.id) + '" aria-label="Edit ' + esc(g.title) + '">✏️</button>';
+      var sub = x.done ? (forParent || isParent() ? '🎉 Ready to buy' : (E ? '🎉 You reached it! Ask a parent to take it out of your Save jar.' : '🎉 You reached it! Ask a parent to cash out.'))
+        : (i === 0 || x.have > 0 ? amt(x.need - x.have) + ' more to go' : 'Next, after ' + esc(list[i - 1].g.title));
+      var buy = x.done && isParent() && E ? '<button class="btn sm" data-a="goalbuy" data-m="' + esc(m.id) + '" data-g="' + esc(g.id) + '">Bought it</button>' : '';
+      return '<div class="goalrow"' + (i ? ' style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line, rgba(0,0,0,.08))"' : '') + '>' +
+        '<div class="row" style="margin-bottom:8px"><span style="font-size:' + (sm ? 40 : 30) + 'px">' + esc(g.emoji || '🐷') + '</span><div class="grow"><h3>' + esc(g.title) + '</h3>' +
+        (sm ? '' : '<div class="mute small num">' + esc(amt(x.have)) + ' of ' + esc(amt(x.need)) + '</div>') + '</div>' + buy + edit + '</div>' +
+        (sm ? stickerRow(x.pct) : '<div class="bar green"><i style="width:' + (x.pct * 100).toFixed(1) + '%"></i></div>') +
+        '<p class="small' + (x.done ? '' : ' mute') + '" style="margin:8px 0 0;font-weight:' + (x.done ? 750 : 650) + (sm ? ';font-size:18px' : '') + '">' + sub + '</p></div>';
+    }).join('');
+    var add = canAdd && list.length < JF.GOAL_MAX && (forParent || !isParent()) ? '<button class="link" data-a="goal" data-m="' + esc(m.id) + '" data-g="new">Add a goal</button>' : '';
+    var head = forParent ? esc(m.name) + ' is saving for' : 'Saving for';
+    return '<div class="card"><div class="row" style="margin-bottom:12px"><h3 class="grow">' + head + '</h3>' + add + '</div>' + rows + '</div>';
   }
   function fgoalCards() {
     return S.fgoals.map(function (g) {
@@ -648,7 +658,7 @@
     var ver = JF.readVer(k, S.today), sm = JF.simple(k, S.today);
     var line1 = E ? '⭐ ' + st.stars + ' stars · ' + esc(rpOf(st.coins)) + ' in jars · 🔥 ' + st.streak + ' days · ' + st.done + ' quests done' : '🪙 ' + st.coins + ' coins = ' + esc(JF.rp(st.rp)) + ' · 🔥 ' + st.streak + ' days · ' + st.done + ' quests done';
     var body = '<div class="row" style="margin-bottom:6px">' + av(k, 'lg') + '<div class="grow"><b style="font-size:19px">Level ' + st.lv.lvl + ' ' + esc(st.lv.title) + '</b><div class="mute small num">' + line1 + '</div><div class="mute small num">📖 ' + st.bibleStreak + ' Bible days in a row · ' + st.bibleDays + ' days done</div><div class="mute small num">' + (E ? 'Given out so far ' : 'Paid out so far: ') + esc(JF.rp(st.paidRp)) + '</div></div></div>' +
-      (E ? '<div style="margin-top:12px">' + jarsCard(k, true) + '</div><div class="foot" style="margin-top:0;flex-wrap:wrap"><button class="btn alt" data-x="bonus">⭐ Bonus</button><button class="btn alt" data-x="pay">💵 Give money out</button><button class="btn alt" data-x="saving">🐷 Saving bonus</button></div>'
+      (E ? '<div style="margin-top:12px">' + jarsCard(k, true) + '</div><div class="foot" style="margin-top:0;flex-wrap:wrap"><button class="btn alt" data-x="bonus">⭐ Bonus</button><button class="btn alt" data-x="pay">💵 Give money out</button><button class="btn alt" data-x="saving">🐷 Saving bonus</button></div>' + '<div style="margin-top:12px">' + goalCard(k, true) + '</div>'
         : '<div class="foot" style="margin-top:12px"><button class="btn alt" data-x="bonus">⭐ Bonus</button><button class="btn alt" data-x="pay">💵 Pay out</button></div>') +
       '<label class="f">Bible reading</label>' + U.chips('read', [['older', 'Big kid'], ['younger', 'Little kid']], ver) +
       '<label class="f">How JFam looks for ' + esc(k.name) + '</label>' + U.chips('simple', [['0', E ? 'Full, levels and jars' : 'Full, levels and coins'], ['1', 'Simple, pictures and stars']], sm ? '1' : '0') +
@@ -670,7 +680,9 @@
       var b = e.target.closest('[data-a="markdone"]'); if (b) { markDone(b.getAttribute('data-q'), b.getAttribute('data-m')); kidSheet(id); return; }
       var r = e.target.closest('[data-a="reject"]'); if (r) { rejectSheet(r.getAttribute('data-e'), function () { kidSheet(id); }); return; }
       var al = e.target.closest('[data-a="addlittle"]'); if (al) { littleEdit(id, null); return; }
-      var el = e.target.closest('[data-a="editlittle"]'); if (el) { littleEdit(id, S.recs.little[el.getAttribute('data-v')]); }
+      var el = e.target.closest('[data-a="editlittle"]'); if (el) { littleEdit(id, S.recs.little[el.getAttribute('data-v')]); return; }
+      var go = e.target.closest('[data-a="goal"]'); if (go) { goalSheet(id, go.getAttribute('data-g')); return; }
+      var gb = e.target.closest('[data-a="goalbuy"]'); if (gb) goalBuySheet(id, gb.getAttribute('data-g'));
     });
   }
   /* ================= Bible time screen ================= */
@@ -1224,19 +1236,42 @@
     };
     var d = U.$('[data-x="del"]', v); if (d) d.onclick = function () { U.confirm('Delete this reward?', '"' + r.title + '" leaves the shop.', 'Delete', function () { var o = copy(r); o.del = 1; ST.rec('reward', o); }); };
   }
-  function goalSheet(mid) {
-    var g = S.stats[mid].goal, isNew = !g; g = g || { m: mid, emoji: '🧱' };
-    var v = U.sheet('Savings goal', '<label class="f">I\'m saving for</label><input type="text" name="title" value="' + esc(g.title || '') + '" placeholder="e.g. New LEGO set"' + (isNew ? ' autofocus' : '') + '>' +
+  function goalSheet(mid, gid) {
+    var list = (S.stats[mid].goals || []).map(function (x) { return x.g; });
+    var g = gid && gid !== 'new' ? S.recs.goal[gid] : (!gid && list.length === 1 ? list[0] : null), isNew = !g;
+    if (isNew && list.length >= JF.GOAL_MAX) { U.toast('You can have ' + JF.GOAL_MAX + ' goals at a time. Finish or remove one first.', true); return; }
+    g = g || { m: mid, emoji: '🧱' };
+    var first = !isNew && list.length > 1 && list[0].id !== g.id;
+    var v = U.sheet(isNew ? 'New savings goal' : 'Savings goal', '<label class="f">I\'m saving for</label><input type="text" name="title" value="' + esc(g.title || '') + '" placeholder="e.g. New LEGO set"' + (isNew ? ' autofocus' : '') + '>' +
       '<label class="f">Icon</label>' + U.emojis('emoji', ['🧱', '🎮', '⚽', '🚲', '🎧', '📚', '🧸', '🎨', '🛹', '🎹', '👟', '🎁'], g.emoji) +
       (isParent() || econ() ? '<label class="f">How much does it cost (Rp)</label><input type="number" name="rp" inputmode="numeric" value="' + esc(g.rp || '') + '" placeholder="e.g. 450000">' : '<label class="f">How many coins does it cost</label><input type="number" name="coins" inputmode="numeric" value="' + esc(g.rp ? Math.ceil(g.rp / S.coinRp) : '') + '" placeholder="e.g. 200">') +
+      (isNew && list.length ? '<p class="small mute" style="font-weight:650;margin:10px 0 0">It goes after your other goals. Your Save money fills them in order.</p>' : '') +
+      (first ? '<div class="foot" style="margin-top:12px"><button class="btn alt" data-x="first">⬆️ Save for this one first</button></div>' : '') +
       '<div class="foot">' + (isNew ? '' : '<button class="btn no" data-x="del">Remove</button>') + '<button class="btn" data-x="save">Save</button></div>');
     U.$('[data-x="save"]', v).onclick = function () {
       var t = U.val(v, 'title'), rp = isParent() || econ() ? Math.round(Number(U.val(v, 'rp')) || 0) : Math.round((Number(U.val(v, 'coins')) || 0) * S.coinRp);
       if (!t || rp <= 0) { U.toast('Write what it is and how much it costs.', true); return; }
       var o = copy(g); o.id = g.id || JF.uid('g'); o.m = mid; o.title = t; o.rp = rp; o.emoji = U.readChips(v, 'emoji')[0] || '🐷';
-      ST.rec('goal', o); U.closeSheet(); U.toast('Goal set. You can do it!');
+      if (isNew) o.ord = list.reduce(function (n, x) { return Math.max(n, Number(x.ord) || 0); }, 0) + 1;
+      ST.rec('goal', o); U.closeSheet(); U.toast(isNew && list.length ? 'Goal added. You can do it!' : 'Goal set. You can do it!');
     };
-    var d = U.$('[data-x="del"]', v); if (d) d.onclick = function () { var o = copy(g); o.del = 1; ST.rec('goal', o); U.closeSheet(); };
+    var f = U.$('[data-x="first"]', v); if (f) f.onclick = function () {
+      var o = copy(g); o.ord = list.reduce(function (n, x) { return Math.min(n, Number(x.ord) || 0); }, 0) - 1;
+      ST.rec('goal', o); U.closeSheet(); U.toast('Saving for ' + g.title + ' first now');
+    };
+    var d = U.$('[data-x="del"]', v); if (d) d.onclick = function () { U.confirm('Remove this goal?', '"' + g.title + '" comes off the list. The money stays in the Save jar.', 'Remove', function () { var o = copy(g); o.del = 1; ST.rec('goal', o); U.closeSheet(); }); };
+  }
+  // Parent: the goal was bought. Takes the price out of the Save jar and moves the goal off the list.
+  function goalBuySheet(mid, gid) {
+    var g = S.recs.goal[gid]; if (!g) { U.toast('That goal is gone. It may have been removed on another phone.', true); return; }
+    var rp = Number(g.rp) || 0, c = Math.ceil(rp / S.coinRp);
+    U.confirm('Bought ' + g.title + '?', 'This takes ' + JF.rp(c * S.coinRp) + ' out of ' + name(mid) + '\'s Save jar. Pay for it in real life first.', 'Bought it', function () {
+      var err = JF.cashCheck(JF.build(ST.log).stats[mid], 'save', c, S.coinRp); // look again right before saving
+      if (err) { U.toast(err, true); return; }
+      ST.add('cash', { m: mid, c: c, rp: c * S.coinRp, jar: 'save', why: 'Bought ' + g.title });
+      var o = copy(g); o.reached = 1; ST.rec('goal', o);
+      U.closeSheet(); U.toast('🎉 ' + g.title + ' bought with ' + name(mid) + '\'s savings'); U.chime();
+    });
   }
 
   /* ================= family ================= */
@@ -1564,7 +1599,8 @@
         ST.add('buy', bd); U.closeSheet(); U.celebrate(fr.emoji || '🎁', 'It\'s yours!', 'A parent will give it to you soon.');
       };
     },
-    goal: function (d) { goalSheet(d.m); },
+    goal: function (d) { goalSheet(d.m, d.g); },
+    goalbuy: function (d) { goalBuySheet(d.m, d.g); },
     addreward: function () { rewardSheet(null); },
     editreward: function (d) { rewardSheet(S.recs.reward[d.v]); },
     agwho: function (d) { V.agWho = d.v; render(); },

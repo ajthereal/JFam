@@ -375,6 +375,11 @@ ok(JSON.stringify(JF.jarBalance(-5, { give: 3, save: 9, spend: 2 }, { give: 0, s
 const G = build(J0.concat([rec('goal', { id: 'g', m: 'k', title: 'Book', rp: 900 })])).stats.k;
 ok(G.goalHave === 900 && G.badges.saver === true, 'goal is reached from the Save jar only');
 ok(build(J0.concat([rec('goal', { id: 'g', m: 'k', title: 'Book', rp: 1000 })])).stats.k.badges.saver === false, 'Unsorted and Spend do not count for the goal');
+// several goals: the Save jar fills them in order, bought ones leave the list
+const MG = build(J0.concat([rec('goal', { id: 'g1', m: 'k', title: 'Ball', rp: 600, ord: 1 }), rec('goal', { id: 'g2', m: 'k', title: 'Lego', rp: 1000, ord: 2 }), rec('goal', { id: 'g0', m: 'k', title: 'Old', rp: 100, reached: 1 })])).stats.k;
+ok(MG.goals.length === 2 && MG.goals[0].g.id === 'g1' && MG.goals[0].done && MG.goals[1].have === 300 && !MG.goals[1].done && MG.goal.id === 'g1', 'Save money fills the first goal, the rest goes to the next');
+const MG2 = build(J0.concat([rec('goal', { id: 'g1', m: 'k', title: 'Ball', rp: 600, ord: 1 }), rec('goal', { id: 'g2', m: 'k', title: 'Lego', rp: 1000, ord: 0 })])).stats.k;
+ok(MG2.goals[0].g.id === 'g2' && MG2.goals[0].have === 900 && MG2.goals[1].have === 0, 'moving a goal first changes which one fills');
 
 // legacy cutover: old coins become Unsorted, XP keeps counting
 const CUT = T0 + 5000;
