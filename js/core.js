@@ -9,6 +9,11 @@
    k = 'give'  a parent handed over a bought reward: d = {e}
    k = 'cash'  a parent gave real money out: d = {m, c, rp, jar: 'give'|'save'|'spend'}
    k = 'jar'   a kid divided money: d = {m, give, save, spend} (coins, taken from Unsorted)
+   k = 'talk'  family time: d = {plan, day, m, t, to}. Without 'to' it is m's own answer for that day (t may be empty,
+               "shared out loud"), newest wins. With 'to' it is a reply by m to member 'to', all kept.
+   A 'done' with need:1 (a paid job marked by a kid) waits for a parent's 'rev' ok 1 before it counts.
+   Settings rec 'set' main may have holFrom and holTo (school holiday). Quests and events may have school: 1 or 0.
+   Quests may have main: 1 (always on the main list) or 0 (extra only). The team goal may have night: the planned day.
    Money system: settings rec 'set' main has econFrom (ms). Events before it are "legacy": their coin balance
    (old formula) becomes Unsorted money. Without econFrom everything works the old way (coins only). */
 (function (root) {
@@ -91,7 +96,23 @@
   JF.canUndo = function (e, now) { return (now == null ? Date.now() : now) - e.ts <= JF.UNDO_MS; };
   JF.plans = {};
   JF.setPlan = function (p) { if (p && p.id && p.days && p.days.length) JF.plans[p.id] = p; };
-  JF.plan = function (id) { return JF.plans[id || 'dec2026'] || null; };
+  JF.plan = function (id) { return JF.plans[id || 'dec2026'] || null; }; // events without a plan are December's
+  JF.planList = function () { return Object.keys(JF.plans).map(function (k) { return JF.plans[k]; }).sort(function (a, b) { return a.from < b.from ? -1 : 1; }); };
+  // The plan covering the day, else the one that ended last, else the first one to come.
+  JF.planFor = function (day) {
+    var list = JF.planList(), past = null;
+    for (var i = 0; i < list.length; i++) {
+      if (day >= list[i].from && day <= list[i].to) return list[i];
+      if (list[i].to < day && (!past || list[i].to > past.to)) past = list[i];
+    }
+    return past || list[0] || null;
+  };
+  JF.month = function (plan) { return plan && plan.month || 'December'; };
+  // The day to warn about: the last day of the last loaded plan, from seven days before it. '' when not yet.
+  JF.planEnding = function (today) {
+    var to = JF.planList().reduce(function (x, p) { return p.to > x ? p.to : x; }, '');
+    return to && today >= JF.addDays(to, -6) ? to : '';
+  };
   // The plan day for a date. Outside the plan it gives the nearest day, with state 'before' or 'after'.
   JF.planDay = function (plan, day) {
     if (!plan || !plan.days || !plan.days.length) return null;
@@ -168,7 +189,8 @@
     { id: 'l10', e: '👑', t: 'Level 10', h: 'Reach level 10' },
     { id: 'b7', e: '📖', t: '7 Bible days', h: 'Bible time 7 days in a row' },
     { id: 'b14', e: '🕊️', t: '14 Bible days', h: 'Bible time 14 days in a row' },
-    { id: 'b31', e: '🌟', t: 'All 31 days', h: 'Finish every day of the December plan' }
+    { id: 'b31', e: '🌟', t: 'All 31 days', h: 'Finish every day of the December plan' },
+    { id: 'mark31', e: '👣', t: 'Walked with Jesus', h: 'Finish every day of the January plan' }
   ];
 
   /* ---------- quests ---------- */
@@ -213,10 +235,23 @@
     return String(w).split(',').indexOf(m.id) >= 0;
   };
 
+  /* ---------- school holiday ---------- */
+  JF.holiday = function (S, day) { var a = S.set.holFrom, b = S.set.holTo; return !!(a && b && day >= a && day <= b); };
+  // school: 1 or 0 decides. Otherwise a quest on Mon-Fri or Sun-Thu and an event every Mon-Fri are for school.
+  JF.isSchool = function (x) {
+    if (!x) return false;
+    if (x.school === 1 || x.school === '1') return true;
+    if (x.school === 0 || x.school === '0') return false;
+    var m = /^(week|weekly):(.*)$/.exec(x.rep || ''); if (!m) return false;
+    var ds = m[2].split(',').map(Number).sort().join();
+    return ds === '1,2,3,4,5' || (m[1] === 'week' && ds === '1,2,3,4,7');
+  };
+
   /* ---------- build state ---------- */
   JF.build = function (log, today) {
     today = today || JF.dayOf();
-    var S = { recs: {}, dones: [], buys: [], bonuses: [], cash: [], jars: [], bibles: [], revs: {}, gives: {}, today: today };
+    var S = { recs: {}, dones: [], buys: [], bonuses: [], cash: [], jars: [], bibles: [], revs: {}, gives: {}, talk: {}, today: today };
+    var revs = {}; // every review of one event, oldest first
     ['member', 'quest', 'reward', 'ev', 'item', 'fgoal', 'goal', 'pray', 'set', 'little'].forEach(function (t) { S.recs[t] = {}; });
     var recTs = {};
     JF.sortLog(log).forEach(function (e) {
@@ -231,13 +266,17 @@
         var o = {}; for (var k in d) o[k] = d[k]; o._ts = e.ts; o._by = e.by;
         S.recs[d.t][d.id] = o;
       } else if (e.k === 'done') S.dones.push(e);
-      else if (e.k === 'rev') S.revs[d.e] = e; // latest review wins (log is sorted)
+      else if (e.k === 'rev') { (revs[d.e] || (revs[d.e] = [])).push(e); S.revs[d.e] = e; } // latest review wins (log is sorted)
       else if (e.k === 'bonus') S.bonuses.push(e);
       else if (e.k === 'buy') S.buys.push(e);
       else if (e.k === 'give') S.gives[d.e] = e;
       else if (e.k === 'cash') S.cash.push(e);
       else if (e.k === 'jar') S.jars.push(e);
       else if (e.k === 'bible') S.bibles.push(e);
+      else if (e.k === 'talk' && d.day && d.m) {
+        var tk = S.talk[d.day] || (S.talk[d.day] = { by: {}, replies: {} });
+        if (d.to) (tk.replies[d.to] || (tk.replies[d.to] = [])).push(e); else tk.by[d.m] = e;
+      }
     });
     function live(t) { var o = S.recs[t], a = []; for (var id in o) if (!o[id].del) a.push(o[id]); return a; }
     S.members = live('member').sort(function (a, b) { return (a.role === b.role ? 0 : a.role === 'parent' ? -1 : 1) || (a.ord || 0) - (b.ord || 0) || String(a.bday || '').localeCompare(String(b.bday || '')); });
@@ -259,16 +298,20 @@
     S.byId = {}; S.members.forEach(function (m) { S.byId[m.id] = m; });
     for (var mid in S.recs.member) if (!S.byId[mid]) S.byId[mid] = S.recs.member[mid];
 
-    // A kid's own undo only counts for one minute. After that the quest stays done.
+    // A kid's own undo only counts for one minute. A later "Undone" is ignored, so it never hides a parent's review.
     function review(e) {
-      var r = S.revs[e.id];
-      if (r && !r.d.ok && r.d.why === 'Undone' && r.ts - e.ts > JF.UNDO_MS + 5000) return null;
-      return r || null;
+      var list = revs[e.id] || [];
+      for (var i = list.length - 1; i >= 0; i--) {
+        var r = list[i];
+        if (!(!r.d.ok && r.d.why === 'Undone' && r.ts - e.ts > JF.UNDO_MS + 5000)) return r;
+      }
+      return null;
     }
-    // Quests count at once. A review with ok 0 (a parent's "Not yet", or a kid's undo) takes the coins away again.
+    // Duties count at once. A paid job marked by a kid (need) waits for a parent's OK.
+    // A review with ok 0 (a parent's "Not yet", or a kid's undo) takes it away again.
     S.dones.forEach(function (e) {
       var r = review(e);
-      e.st = r && !r.d.ok ? 'no' : 'ok';
+      e.st = r ? (r.d.ok ? 'ok' : 'no') : e.d.need ? 'wait' : 'ok';
       e.why = r && r.d.why || '';
       e.undone = !!(r && !r.d.ok && r.d.why === 'Undone');
     });
@@ -385,6 +428,10 @@
     var lv = JF.level(xp);
     var early = ok.some(function (e) { var h = JF.hourOf(e.ts); return h >= 3 && h < 7; });
     var bounty = ok.some(function (e) { return JF.isBounty(S.recs.quest[e.d.q]); });
+    function allDays(id) {
+      var p = JF.plan(id);
+      return !!p && p.days.every(function (d) { var b = S.bibleBy[id + '|' + mid + '|' + d.day]; return d.day <= S.today && !!(b && (b.read || b.pray)); });
+    }
     var rp = coins * S.coinRp, goalHave = (S.econ ? jars.save : coins) * S.coinRp;
     var goals = JF.goalFill(S.goals.filter(function (g) { return g.m === mid && !g.reached; }), goalHave);
     var goal = goals.length ? goals[0].g : null;
@@ -394,7 +441,7 @@
       shop: S.buys.some(function (e) { return e.d.m === mid && e.st !== 'refunded'; }),
       saver: goals.some(function (x) { return x.done; }) || S.goals.some(function (g) { return g.m === mid && g.reached; }),
       l5: lv.lvl >= 5, l10: lv.lvl >= 10,
-      b7: bbest >= 7, b14: bbest >= 14, b31: blist.length >= (JF.plan() ? JF.plan().days.length : 31)
+      b7: bbest >= 7, b14: bbest >= 14, b31: allDays('dec2026'), mark31: allDays('jan2027')
     };
     return {
       done: ok.length, earned: earned, bibleCoins: bibleC, bibleDays: blist.length, bibleStreak: bcur, bibleBest: bbest, xp: xp, coins: coins, rp: rp, spent: spent, paid: paid, paidRp: paidRp,
@@ -472,6 +519,7 @@
       if (q.on === 0 || q.on === '0' || q.on === false) return;
       if (!JF.assigned(q, m)) return;
       if (!JF.repOn(q.rep, day)) return;
+      if (JF.holiday(S, day) && JF.isSchool(q)) return;
       if (q.from && day < q.from) return;
       if (JF.askKind(q) === 'little' && !JF.littlesOf(S, m.id).length) return; // only for kids who have little ones
       var any = JF.isBounty(q), mine, taken = null;
@@ -491,6 +539,55 @@
     var order = { morning: 0, day: 1, evening: 2 };
     out.sort(function (a, b) { return order[JF.part(a.q.part)] - order[JF.part(b.q.part)] || (a.q.ord || 0) - (b.q.ord || 0) || String(a.q.title).localeCompare(String(b.q.title)); });
     return out;
+  };
+
+  // The quests of one day, sorted for the kid screen: three main duties per part, then extras, and the paid jobs.
+  // 'main: 1' is always shown, 'main: 0' goes to extra. What is already done (or was sent back) never drops out.
+  JF.dayPlan = function (S, m, day) {
+    var list = JF.questsFor(S, m, day), out = { morning: [], day: [], evening: [], extra: [], jobs: [] };
+    var duties = list.filter(function (x) { if (JF.questKind(x.q) !== 'job') return true; out.jobs.push(x); return false; });
+    JF.PARTS.forEach(function (p) {
+      var mine = duties.filter(function (x) { return JF.part(x.q.part) === p; });
+      function main(x) { return x.q.main === 0 || x.q.main === '0' ? 0 : x.q.main === 1 || x.q.main === '1' ? 1 : null; }
+      function kept(x) { return x.st !== 'todo' || !!x.rej; }
+      var room = 3 - mine.filter(function (x) { return main(x) === 1 || (main(x) === null && kept(x)); }).length;
+      mine.forEach(function (x) {
+        var k = main(x);
+        if (k === 1 || (k === null && (kept(x) || room-- > 0))) out[p].push(x); else out.extra.push(x);
+      });
+    });
+    return out;
+  };
+  // The main quests still to do and open now, sent back ones first, then this part of the day, then the other open ones.
+  // 'opens' is the hour the next closed ones open (or null), 'later' how many open then.
+  JF.nextUp = function (plan, now) {
+    now = now == null ? Date.now() : now;
+    var h = JF.zone(now).h, part = h < 12 ? 'morning' : h < 17 ? 'day' : 'evening';
+    var list = [], opens = null, later = 0;
+    JF.PARTS.forEach(function (p) {
+      plan[p].forEach(function (x) {
+        if (x.st !== 'todo') return;
+        var w = JF.questOpen(x.q, now);
+        if (w.open) list.push(x);
+        else if (w.state === 'early') {
+          if (opens === null || w.opens < opens) { opens = w.opens; later = 1; } else if (w.opens === opens) later++;
+        }
+      });
+    });
+    function rank(x) { return x.rej && x.rej.why !== 'Undone' ? 0 : JF.part(x.q.part) === part ? 1 : 2; }
+    list = list.map(function (x, i) { return [rank(x), i, x]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (a) { return a[2]; });
+    return { list: list, opens: opens, later: later, part: part };
+  };
+  // Paid jobs waiting for a parent, from any day, oldest first.
+  JF.jobsWaiting = function (S) {
+    return S.dones.filter(function (e) { var m = S.byId[e.d.m]; return e.st === 'wait' && m && !m.del; }).sort(function (a, b) { return a.ts - b.ts; });
+  };
+  // Family time answers: days in a row, ending today or yesterday, on which at least two shared.
+  JF.talkStreak = function (S) {
+    function two(d) { var t = S.talk[d]; return !!t && Object.keys(t.by).length >= 2; }
+    var d = two(S.today) ? S.today : JF.addDays(S.today, -1), n = 0;
+    while (two(d)) { n++; d = JF.addDays(d, -1); }
+    return n;
   };
 
   // Family co-op goal progress. With the money system: stars all kids earned from quests and Bible time since the goal started.
@@ -526,11 +623,13 @@
     if (m) return m[1].split(',').map(Number).indexOf(JF.isoDow(day)) >= 0;
     return false;
   };
+  // occursOn, but school events do not happen in the school holiday.
+  JF.happens = function (S, ev, day) { return JF.occursOn(ev, day) && !(JF.holiday(S, day) && (ev.rep || 'none') !== 'none' && JF.isSchool(ev)); };
   JF.agenda = function (S, from, n) {
     var out = [];
     for (var i = 0; i < n; i++) {
       var day = JF.addDays(from, i), items = [];
-      S.events.forEach(function (ev) { if (JF.occursOn(ev, day)) items.push({ ev: ev, day: day }); });
+      S.events.forEach(function (ev) { if (JF.happens(S, ev, day)) items.push({ ev: ev, day: day }); });
       S.members.forEach(function (m) {
         if (m.bday && JF.bdayIn(m.bday, +day.slice(0, 4)) === day) {
           var age = +day.slice(0, 4) - +String(m.bday).slice(0, 4);
@@ -558,7 +657,10 @@
   };
 
   /* ---------- bible and prayer helpers ---------- */
-  JF.bibleOf = function (S, mid, day, plan) { return S.bibleBy[(plan || 'dec2026') + '|' + mid + '|' + day] || {}; };
+  JF.bibleOf = function (S, mid, day, plan) {
+    var p = plan || (JF.planFor(day) || {}).id || 'dec2026';
+    return S.bibleBy[p + '|' + mid + '|' + day] || {};
+  };
   // One open request from the prayer wall for the day. It changes every day.
   JF.prayFor = function (S, day) {
     var open = S.prayers.filter(function (p) { return !p.ans; });

@@ -12,7 +12,7 @@ ok(S.members.length === 4 && S.kids.length === 2, '4 members, 2 kids');
 const leo = S.stats.leo, mia = S.stats.mia;
 ok(leo.streak === 6, 'Leo streak 6 (5 past days + today) got ' + leo.streak);
 ok(leo.hits.length === 1 && leo.hits[0].n === 3, 'Leo got the 3-day streak bonus');
-ok(S.dones.every(e => e.st !== 'wait'), 'nothing waits for a parent any more');
+ok(S.dones.filter(e => e.st === 'wait').length === 1, 'one paid job waits for a parent');
 ok(S.dones.filter(e => e.st === 'no').length === 1, 'one quest was marked not yet by a parent');
 ok(S.toGive.length === 1, 'one reward to hand over');
 // the demo runs on the money system

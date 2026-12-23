@@ -46,8 +46,8 @@
   function demo(JF) {
     var today = JF.dayOf();
     var fam = [
-      { id: 'dad', name: 'Dad', role: 'parent', emoji: '🦁', color: '#0F9E8E', bday: '1980-02-02' },
-      { id: 'mum', name: 'Mum', role: 'parent', emoji: '🌻', color: '#E2577A', bday: '1982-09-09' },
+      { id: 'dad', name: 'Papa', role: 'parent', emoji: '🦁', color: '#0F9E8E', bday: '1980-02-02' },
+      { id: 'mum', name: 'Mama', role: 'parent', emoji: '🌻', color: '#E2577A', bday: '1982-09-09' },
       { id: 'leo', name: 'Leo', role: 'kid', emoji: '🐉', color: '#3E6FE0', bday: '2015-08-21', read: 'older' },
       { id: 'mia', name: 'Mia', role: 'kid', emoji: '🦄', color: '#9A5BE0', bday: JF.addDays(today, 9).replace(/^\d{4}/, '2020'), read: 'younger' }
     ];
@@ -64,8 +64,8 @@
       return e;
     }
     function bible(m, what, dOff, h, note) {
-      var day = JF.addDays(today, dOff), pl = JF.plan(); if (pl && day < pl.from) return; // never before the plan starts
-      var d = { m: m, day: day, plan: 'dec2026', what: what };
+      var day = JF.addDays(today, dOff), pl = JF.planFor(day); if (!pl || day < pl.from || day > pl.to) return; // only days of a plan
+      var d = { m: m, day: day, plan: pl.id, what: what };
       if (note) d.note = note;
       out.push({ id: JF.uid('e'), ts: at(dOff, h), by: m, k: 'bible', d: d });
     }
@@ -85,6 +85,10 @@
     out.push({ id: JF.uid('e'), ts: at(-4, 17), by: 'leo', k: 'jar', d: { m: 'leo', give: 10, save: 30, spend: 60 } });
     out.push({ id: JF.uid('e'), ts: at(-1, 9), by: 'dad', k: 'cash', d: { m: 'leo', c: 10, rp: 1000, jar: 'give' } });
     for (var bd = -4; bd <= -1; bd++) { bible('leo', 'read', bd, 7); bible('leo', 'pray', bd, 7); }
+    // A paid job that waits for a parent, and one answer to the family question.
+    done('mia', 'q13', 30, 'Sweep the porch', '🧹', -1, 17, '', { kind: 'job', need: 1 });
+    var tp = JF.planFor(today);
+    out.push({ id: JF.uid('e'), ts: at(0, 1), by: 'leo', k: 'talk', d: { plan: tp ? tp.id : 'dec2026', day: today, m: 'leo', t: 'I want to share my snack with Mia.' } });
     bible('leo', 'note', -1, 7, 'Light helps me see where I am going. I want to be a light at school.');
     bible('leo', 'read', 0, 7);
     bible('mia', 'read', -2, 18); bible('mia', 'read', -1, 18); bible('mia', 'pray', -1, 20);
