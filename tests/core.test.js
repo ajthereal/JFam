@@ -418,4 +418,56 @@ ok(JF.questsFor(SL, SL.byId.b, TODAY).some(x => x.q.id === 'qlittle') && !JF.que
 ok(JF.questKind(JF.littleQuest()) === 'duty' && !JF.isBounty(JF.littleQuest()) && JF.askKind(JF.littleQuest()) === 'little', 'little ones quest is a duty, never a bounty');
 const SL2 = build(LT.concat([rec('little', { id: 'l4', m: 'a', name: 'Rex', emoji: '🐶' }), dn('qlittle', 'b', TODAY, 'lb'), dn('qlittle', 'a', TODAY, 'la')]));
 ok(SL2.dones.every(e => e.st === 'ok') && JF.questsFor(SL2, SL2.byId.a, TODAY)[0].st === 'ok', 'each kid cares for their own, nobody takes it');
+
+/* ---------- version 19 rules ---------- */
+const money = JF.build([ON(1), kid('k'), par('p'), quest('car', { c: 20, kind: 'job' })].concat([dn('car', 'k', TODAY, 'o1')]), TODAY);
+ok(money.dones[0].st === 'ok' && money.stats.k.jars.unsorted === 10, 'a paid job from before (no need) counts as it did');
+const jobBase = [ON(1), kid('k'), kid('j'), par('p'), quest('car', { c: 10, kind: 'job', who: 'any' })];
+const jw = { id: 'w1', ts: T0, by: 'k', k: 'done', d: { q: 'car', m: 'k', day: TODAY, c: 10, kind: 'job', title: 'car', need: 1 } };
+const W = build(jobBase.concat([jw]));
+ok(W.dones[0].st === 'wait' && W.stats.k.jars.unsorted === 0 && W.stats.k.stars === 0, 'a waiting job gives no money and no stars');
+ok(JF.questsFor(W, W.byId.j, TODAY)[0].st === 'taken' && JF.jobsWaiting(W).length === 1, 'a waiting job holds its slot');
+const WO = build(jobBase.concat([jw, rv('w1', 1, T0 + 5 * 864e5)]));
+ok(WO.dones[0].st === 'ok' && WO.stats.k.jars.unsorted === 10 && WO.stats.k.stars === 5 && !JF.jobsWaiting(WO).length, 'a later OK pays the job');
+const WL = build(jobBase.concat([jw, rv('w1', 1, T0 + 1000), { id: 'late', ts: T0 + 2 * 36e5, by: 'k', k: 'rev', d: { e: 'w1', ok: 0, why: 'Undone' } }]));
+ok(WL.dones[0].st === 'ok' && WL.stats.k.jars.unsorted === 10, 'a late Undone after the parent OK is ignored');
+// main three
+const many = [kid('k')];
+for (let i = 1; i <= 6; i++) many.push(quest('m' + i, { ord: i }));
+let P = JF.dayPlan(build(many), { id: 'k', role: 'kid' }, TODAY);
+ok(P.day.map(x => x.q.id).join() === 'm1,m2,m3' && P.extra.length === 3, 'three main quests in a part, the rest extra');
+P = JF.dayPlan(build(many.concat([dn('m5', 'k', TODAY, 'mm5'), dn('m6', 'k', TODAY, 'mm6')])), { id: 'k', role: 'kid' }, TODAY);
+ok(P.day.map(x => x.q.id).sort().join() === 'm1,m5,m6' && P.extra.length === 3, 'done ones never drop out of the main list');
+P = JF.dayPlan(build(many.concat([quest('z', { ord: 9, main: 1 }), quest('x', { ord: 0, main: 0 })])), { id: 'k', role: 'kid' }, TODAY);
+ok(P.day.some(x => x.q.id === 'z') && P.extra.some(x => x.q.id === 'x') && P.day.length === 3, 'main: 1 always shown, main: 0 is extra');
+// school holiday
+ok(JF.isSchool({ rep: 'week:1,2,3,4,5' }) && JF.isSchool({ rep: 'week:7,1,2,3,4' }) && JF.isSchool({ rep: 'weekly:1,2,3,4,5' }), 'school days are school');
+ok(!JF.isSchool({ rep: 'weekly:1' }) && !JF.isSchool({ rep: 'daily' }) && !JF.isSchool({ rep: 'week:1,2,3,4,5', school: 0 }) && JF.isSchool({ rep: 'daily', school: 1 }), 'school 1 or 0 decides');
+const hol = build([kid('k'), rec('set', { id: 'main', holFrom: TODAY, holTo: TODAY }), quest('sch', { rep: 'week:1,2,3,4,5' }), quest('home'),
+  rec('ev', { id: 'bus', title: 'Bus', day: '2026-11-02', rep: 'weekly:1,2,3,4,5' }), rec('ev', { id: 'once', title: 'Play', day: TODAY, rep: 'none', school: 1 })]);
+ok(JF.questsFor(hol, hol.byId.k, TODAY).map(x => x.q.id).join() === 'home', 'school quests rest in the holiday');
+ok(JF.questsFor(hol, hol.byId.k, JF.addDays(TODAY, 1)).length === 2, 'and come back after it');
+ok(JF.agenda(hol, TODAY, 1)[0].items.map(i => i.ev.id).join() === 'once' && JF.agenda(hol, TODAY, 2)[1].items.some(i => i.ev.id === 'bus'), 'repeating school events rest, one-off events stay');
+// Bible streak across the new year, and two plans
+const days = n => { const out = []; for (let i = 0; i < n; i++) out.push(JF.addDays('2026-12-01', i)); return out; };
+const fake = (id, from, len, month) => ({ id, month, from, to: JF.addDays(from, len - 1), days: days(len).map((x, i) => ({ day: JF.addDays(from, i) })) });
+const keep = Object.assign({}, JF.plans);
+JF.setPlan(fake('jan2027', '2027-01-01', 31, 'January'));
+const rd = (day, plan, id) => ({ id, ts: JF.dayEndTs(day) - 36e5, by: 'k', k: 'bible', d: { m: 'k', day, plan, what: 'read' } });
+const NY = JF.build([kid('k'), rd('2026-12-31', 'dec2026', 'ny1'), rd('2027-01-01', 'jan2027', 'ny2')], '2027-01-01');
+ok(NY.stats.k.bibleStreak === 2, 'Bible streak goes across 31 Dec to 1 Jan, got ' + NY.stats.k.bibleStreak);
+ok(JF.planFor('2026-12-31').id === 'dec2026' && JF.planFor('2027-01-01').id === 'jan2027' && JF.planFor('2027-03-01').id === 'jan2027', 'the plan follows the day');
+const decAll = days(31).map((d, i) => rd(d, 'dec2026', 'dd' + i)), pr = x => ({ id: x.id + 'p', ts: x.ts + 1, by: 'k', k: 'bible', d: Object.assign({}, x.d, { what: 'pray' }) });
+const DEC = JF.build([kid('k')].concat(decAll, decAll.map(pr)), '2027-01-01').stats.k;
+ok(DEC.badges.b31 && !DEC.badges.mark31, 'b31 is December only');
+const janAll = days(31).map((d, i) => rd(JF.addDays('2027-01-01', i), 'jan2027', 'jj' + i));
+const JAN = JF.build([kid('k')].concat(janAll, janAll.map(pr)), '2027-01-31').stats.k;
+ok(JAN.badges.mark31 && !JAN.badges.b31, 'January gives its own badge');
+delete JF.plans.jan2027; Object.assign(JF.plans, keep);
+// talk
+const tk = (day, m, t, to) => ({ id: 'tk' + (++n), ts: T0 + n, by: m, k: 'talk', d: { plan: 'dec2026', day, m, t, to } });
+const t1 = JF.addDays(TODAY, -1), t2 = JF.addDays(TODAY, -2), t4 = JF.addDays(TODAY, -4);
+const TK = build([kid('k'), par('p'), tk(t4, 'k', ''), tk(t4, 'p', ''), tk(t2, 'k', ''), tk(t2, 'p', 'x'), tk(t1, 'k', 'first'), tk(t1, 'k', 'second'), tk(t1, 'p', ''), tk(t1, 'p', 'nice', 'k'), tk(TODAY, 'k', 'only me')]);
+ok(TK.talk[t1].by.k.d.t === 'second' && TK.talk[t1].replies.k.length === 1, 'newest answer wins, replies are kept');
+ok(JF.talkStreak(TK) === 2, 'talk streak counts nights with two sharing, ending yesterday or today, got ' + JF.talkStreak(TK));
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
