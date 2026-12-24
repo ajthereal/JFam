@@ -653,7 +653,7 @@
   JF.rp = function (n) {
     n = Math.round(Number(n) || 0);
     var s = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    return (n < 0 ? '-' : '') + 'Rp ' + s;
+    return (n < 0 ? '-' : '') + 'Rp\u00a0' + s;
   };
 
   /* ---------- bible and prayer helpers ---------- */

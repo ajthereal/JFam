@@ -50,7 +50,7 @@ ok(wk.items.some(i => i.ev && i.ev.id === 'v2'), 'weekly Wednesday swim shows on
 const bd = JF.nextBirthdays(S, S.today);
 ok(bd[0].m.id === 'mia' && bd[0].inDays === 9, 'Mia birthday in 9 days');
 ok(JF.occursOn({ day: '2026-01-01', rep: 'weekly:1', skip: '2026-11-30' }, '2026-11-30') === false, 'skip a repeating day');
-ok(JF.rp(450000) === 'Rp 450.000', 'rupiah format');
+ok(JF.rp(450000) === 'Rp\u00a0450.000', 'rupiah format');
 ok(JF.level(0).lvl === 1 && JF.level(50).lvl === 2 && JF.level(2250).lvl === 10, 'levels');
 // once quest finished on an earlier day disappears
 const t = JF.dayOf(), y = JF.addDays(t, -1);
@@ -366,7 +366,7 @@ ok(es.jars.unsorted === 0 && es.jars.give === 3 && es.jars.save === 9 && es.jars
 es = build(J0.concat([ev('cash', { m: 'k', c: 3, rp: 300, jar: 'give' })])).stats.k;
 ok(es.jars.give === 0 && es.coins === 27 && es.paidRp === 300, 'giving out the Give jar for Sunday school');
 ok(JF.cashCheck(es, 'save', 10, 100) !== '' && JF.cashCheck(es, 'save', 9, 100) === '' && JF.cashCheck(es, 'nope', 1, 100) !== '' && JF.cashCheck(es, 'spend', 0, 100) !== '', 'cash from a jar is checked');
-ok(/Rp 900/.test(JF.cashCheck(es, 'save', 10, 100)), 'the cash error says how much is in the jar');
+ok(/Rp\u00a0900/.test(JF.cashCheck(es, 'save', 10, 100)), 'the cash error says how much is in the jar');
 // a job sent back after dividing never makes a jar negative
 const nyJob = build(J0.concat([rv('j1', 0, T0 + 1e7)])).stats.k;
 ok(['unsorted', 'give', 'save', 'spend'].every(j => nyJob.jars[j] >= 0) && nyJob.coins === 0, 'a job sent back after dividing empties jars, never below zero');
