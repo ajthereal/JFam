@@ -3,8 +3,28 @@
   "day": "2027-01-01",
   "title": "You Are My Beloved",
   "emoji": "🕊️",
-  "ref": "Mark 1:9-11",
+  "ref": "Mark 1:4-11",
   "passage": [
+   {
+    "v": "1:4",
+    "t": "John came baptizing in the wilderness and preaching the baptism of repentance for forgiveness of sins."
+   },
+   {
+    "v": "1:5",
+    "t": "All the country of Judea and all those of Jerusalem went out to him. They were baptized by him in the Jordan river, confessing their sins."
+   },
+   {
+    "v": "1:6",
+    "t": "John was clothed with camel’s hair and a leather belt around his waist. He ate locusts and wild honey."
+   },
+   {
+    "v": "1:7",
+    "t": "He preached, saying, “After me comes he who is mightier than I, the thong of whose sandals I am not worthy to stoop down and loosen."
+   },
+   {
+    "v": "1:8",
+    "t": "I baptized you in water, but he will baptize you in the Holy Spirit.”"
+   },
    {
     "v": "1:9",
     "t": "In those days, Jesus came from Nazareth of Galilee, and was baptized by John in the Jordan."
@@ -42,8 +62,16 @@
   "day": "2027-01-02",
   "title": "Come and Follow Me",
   "emoji": "🎣",
-  "ref": "Mark 1:16-20",
+  "ref": "Mark 1:14-20",
   "passage": [
+   {
+    "v": "1:14",
+    "t": "Now after John was taken into custody, Jesus came into Galilee, preaching the Good News of God’s Kingdom,"
+   },
+   {
+    "v": "1:15",
+    "t": "and saying, “The time is fulfilled, and God’s Kingdom is at hand! Repent, and believe in the Good News.”"
+   },
    {
     "v": "1:16",
     "t": "Passing along by the sea of Galilee, he saw Simon and Andrew the brother of Simon casting a net into the sea, for they were fishermen."
@@ -89,8 +117,32 @@
   "day": "2027-01-03",
   "title": "Early, While Still Dark",
   "emoji": "🌄",
-  "ref": "Mark 1:35-38",
+  "ref": "Mark 1:29-39",
   "passage": [
+   {
+    "v": "1:29",
+    "t": "Immediately, when they had come out of the synagogue, they came into the house of Simon and Andrew, with James and John."
+   },
+   {
+    "v": "1:30",
+    "t": "Now Simon’s wife’s mother lay sick with a fever, and immediately they told him about her."
+   },
+   {
+    "v": "1:31",
+    "t": "He came and took her by the hand, and raised her up. The fever left her immediately, and she served them."
+   },
+   {
+    "v": "1:32",
+    "t": "At evening, when the sun had set, they brought to him all who were sick, and those who were possessed by demons."
+   },
+   {
+    "v": "1:33",
+    "t": "All the city was gathered together at the door."
+   },
+   {
+    "v": "1:34",
+    "t": "He healed many who were sick with various diseases, and cast out many demons. He didn’t allow the demons to speak, because they knew him."
+   },
    {
     "v": "1:35",
     "t": "Early in the morning, while it was still dark, he rose up and went out, and departed into a deserted place, and prayed there."
@@ -106,6 +158,10 @@
    {
     "v": "1:38",
     "t": "He said to them, “Let’s go elsewhere into the next towns, that I may preach there also, because I came out for this reason.”"
+   },
+   {
+    "v": "1:39",
+    "t": "He went into their synagogues throughout all Galilee, preaching and casting out demons."
    }
   ],
   "verse": {
@@ -132,7 +188,7 @@
   "day": "2027-01-04",
   "title": "Jesus Reached Out",
   "emoji": "✋",
-  "ref": "Mark 1:40-42",
+  "ref": "Mark 1:40-45",
   "passage": [
    {
     "v": "1:40",
@@ -145,6 +201,18 @@
    {
     "v": "1:42",
     "t": "When he had said this, immediately the leprosy departed from him, and he was made clean."
+   },
+   {
+    "v": "1:43",
+    "t": "He strictly warned him, and immediately sent him out,"
+   },
+   {
+    "v": "1:44",
+    "t": "and said to him, “See you say nothing to anybody, but go show yourself to the priest, and offer for your cleansing the things which Moses commanded, for a testimony to them.”"
+   },
+   {
+    "v": "1:45",
+    "t": "But he went out, and began to proclaim it much, and to spread about the matter, so that Jesus could no more openly enter into a city, but was outside in desert places. People came to him from everywhere."
    }
   ],
   "verse": {
@@ -171,7 +239,7 @@
   "day": "2027-01-05",
   "title": "Through the Roof",
   "emoji": "🏠",
-  "ref": "Mark 2:1-5, 11-12",
+  "ref": "Mark 2:1-12",
   "passage": [
    {
     "v": "2:1",
@@ -192,6 +260,26 @@
    {
     "v": "2:5",
     "t": "Jesus, seeing their faith, said to the paralytic, “Son, your sins are forgiven you.”"
+   },
+   {
+    "v": "2:6",
+    "t": "But there were some of the scribes sitting there, and reasoning in their hearts,"
+   },
+   {
+    "v": "2:7",
+    "t": "“Why does this man speak blasphemies like that? Who can forgive sins but God alone?”"
+   },
+   {
+    "v": "2:8",
+    "t": "Immediately Jesus, perceiving in his spirit that they so reasoned within themselves, said to them, “Why do you reason these things in your hearts?"
+   },
+   {
+    "v": "2:9",
+    "t": "Which is easier, to tell the paralytic, ‘Your sins are forgiven;’ or to say, ‘Arise, and take up your bed, and walk?’"
+   },
+   {
+    "v": "2:10",
+    "t": "But that you may know that the Son of Man has authority on earth to forgive sins”—he said to the paralytic—"
    },
    {
     "v": "2:11",
@@ -273,7 +361,7 @@
   "day": "2027-01-07",
   "title": "Stretch Out Your Hand",
   "emoji": "🖐️",
-  "ref": "Mark 3:1-5",
+  "ref": "Mark 3:1-6",
   "passage": [
    {
     "v": "3:1",
@@ -294,6 +382,10 @@
    {
     "v": "3:5",
     "t": "When he had looked around at them with anger, being grieved at the hardening of their hearts, he said to the man, “Stretch out your hand.” He stretched it out, and his hand was restored as healthy as the other."
+   },
+   {
+    "v": "3:6",
+    "t": "The Pharisees went out, and immediately conspired with the Herodians against him, how they might destroy him."
    }
   ],
   "verse": {
@@ -320,8 +412,52 @@
   "day": "2027-01-08",
   "title": "Jesus' Big Family",
   "emoji": "👨‍👩‍👧‍👦",
-  "ref": "Mark 3:31-35",
+  "ref": "Mark 3:20-35",
   "passage": [
+   {
+    "v": "3:20",
+    "t": "The multitude came together again, so that they could not so much as eat bread."
+   },
+   {
+    "v": "3:21",
+    "t": "When his friends heard it, they went out to seize him; for they said, “He is insane.”"
+   },
+   {
+    "v": "3:22",
+    "t": "The scribes who came down from Jerusalem said, “He has Beelzebul,” and, “By the prince of the demons he casts out the demons.”"
+   },
+   {
+    "v": "3:23",
+    "t": "He summoned them, and said to them in parables, “How can Satan cast out Satan?"
+   },
+   {
+    "v": "3:24",
+    "t": "If a kingdom is divided against itself, that kingdom cannot stand."
+   },
+   {
+    "v": "3:25",
+    "t": "If a house is divided against itself, that house cannot stand."
+   },
+   {
+    "v": "3:26",
+    "t": "If Satan has risen up against himself, and is divided, he can’t stand, but has an end."
+   },
+   {
+    "v": "3:27",
+    "t": "But no one can enter into the house of the strong man to plunder unless he first binds the strong man; then he will plunder his house."
+   },
+   {
+    "v": "3:28",
+    "t": "Most certainly I tell you, all sins of the descendants of man will be forgiven, including their blasphemies with which they may blaspheme;"
+   },
+   {
+    "v": "3:29",
+    "t": "but whoever may blaspheme against the Holy Spirit never has forgiveness, but is subject to eternal condemnation.”"
+   },
+   {
+    "v": "3:30",
+    "t": "—because they said, “He has an unclean spirit.”"
+   },
    {
     "v": "3:31",
     "t": "His mother and his brothers came, and standing outside, they sent to him, calling him."
@@ -367,8 +503,16 @@
   "day": "2027-01-09",
   "title": "Seeds and Soil",
   "emoji": "🌱",
-  "ref": "Mark 4:3-8, 20",
+  "ref": "Mark 4:1-20",
   "passage": [
+   {
+    "v": "4:1",
+    "t": "Again he began to teach by the seaside. A great multitude was gathered to him, so that he entered into a boat in the sea, and sat down. All the multitude were on the land by the sea."
+   },
+   {
+    "v": "4:2",
+    "t": "He taught them many things in parables, and told them in his teaching,"
+   },
    {
     "v": "4:3",
     "t": "“Listen! Behold, the farmer went out to sow,"
@@ -392,6 +536,50 @@
    {
     "v": "4:8",
     "t": "Others fell into the good ground, and yielded fruit, growing up and increasing. Some produced thirty times, some sixty times, and some one hundred times as much.”"
+   },
+   {
+    "v": "4:9",
+    "t": "He said, “Whoever has ears to hear, let him hear.”"
+   },
+   {
+    "v": "4:10",
+    "t": "When he was alone, those who were around him with the twelve asked him about the parables."
+   },
+   {
+    "v": "4:11",
+    "t": "He said to them, “To you is given the mystery of God’s Kingdom, but to those who are outside, all things are done in parables,"
+   },
+   {
+    "v": "4:12",
+    "t": "that ‘seeing they may see, and not perceive; and hearing they may hear, and not understand; lest perhaps they should turn again, and their sins should be forgiven them.’ ”"
+   },
+   {
+    "v": "4:13",
+    "t": "He said to them, “Don’t you understand this parable? How will you understand all of the parables?"
+   },
+   {
+    "v": "4:14",
+    "t": "The farmer sows the word."
+   },
+   {
+    "v": "4:15",
+    "t": "The ones by the road are the ones where the word is sown; and when they have heard, immediately Satan comes, and takes away the word which has been sown in them."
+   },
+   {
+    "v": "4:16",
+    "t": "These in the same way are those who are sown on the rocky places, who, when they have heard the word, immediately receive it with joy."
+   },
+   {
+    "v": "4:17",
+    "t": "They have no root in themselves, but are short-lived. When oppression or persecution arises because of the word, immediately they stumble."
+   },
+   {
+    "v": "4:18",
+    "t": "Others are those who are sown among the thorns. These are those who have heard the word,"
+   },
+   {
+    "v": "4:19",
+    "t": "and the cares of this age, and the deceitfulness of riches, and the lusts of other things entering in choke the word, and it becomes unfruitful."
    },
    {
     "v": "4:20",
@@ -422,8 +610,24 @@
   "day": "2027-01-10",
   "title": "The Tiny Mustard Seed",
   "emoji": "🌳",
-  "ref": "Mark 4:30-32",
+  "ref": "Mark 4:26-34",
   "passage": [
+   {
+    "v": "4:26",
+    "t": "He said, “God’s Kingdom is as if a man should cast seed on the earth,"
+   },
+   {
+    "v": "4:27",
+    "t": "and should sleep and rise night and day, and the seed should spring up and grow, though he doesn’t know how."
+   },
+   {
+    "v": "4:28",
+    "t": "For the earth bears fruit: first the blade, then the ear, then the full grain in the ear."
+   },
+   {
+    "v": "4:29",
+    "t": "But when the fruit is ripe, immediately he puts in the sickle, because the harvest has come.”"
+   },
    {
     "v": "4:30",
     "t": "He said, “How will we liken God’s Kingdom? Or with what parable will we illustrate it?"
@@ -435,6 +639,14 @@
    {
     "v": "4:32",
     "t": "yet when it is sown, grows up, and becomes greater than all the herbs, and puts out great branches, so that the birds of the sky can lodge under its shadow.”"
+   },
+   {
+    "v": "4:33",
+    "t": "With many such parables he spoke the word to them, as they were able to hear it."
+   },
+   {
+    "v": "4:34",
+    "t": "Without a parable he didn’t speak to them; but privately to his own disciples he explained everything."
    }
   ],
   "verse": {
@@ -516,11 +728,75 @@
   "day": "2027-01-12",
   "title": "Go Home and Tell",
   "emoji": "🏡",
-  "ref": "Mark 5:15, 18-20",
+  "ref": "Mark 5:1-20",
   "passage": [
+   {
+    "v": "5:1",
+    "t": "They came to the other side of the sea, into the country of the Gadarenes."
+   },
+   {
+    "v": "5:2",
+    "t": "When he had come out of the boat, immediately a man with an unclean spirit met him out of the tombs."
+   },
+   {
+    "v": "5:3",
+    "t": "He lived in the tombs. Nobody could bind him any more, not even with chains,"
+   },
+   {
+    "v": "5:4",
+    "t": "because he had been often bound with fetters and chains, and the chains had been torn apart by him, and the fetters broken in pieces. Nobody had the strength to tame him."
+   },
+   {
+    "v": "5:5",
+    "t": "Always, night and day, in the tombs and in the mountains, he was crying out, and cutting himself with stones."
+   },
+   {
+    "v": "5:6",
+    "t": "When he saw Jesus from afar, he ran and bowed down to him,"
+   },
+   {
+    "v": "5:7",
+    "t": "and crying out with a loud voice, he said, “What have I to do with you, Jesus, you Son of the Most High God? I adjure you by God, don’t torment me.”"
+   },
+   {
+    "v": "5:8",
+    "t": "For he said to him, “Come out of the man, you unclean spirit!”"
+   },
+   {
+    "v": "5:9",
+    "t": "He asked him, “What is your name?” He said to him, “My name is Legion, for we are many.”"
+   },
+   {
+    "v": "5:10",
+    "t": "He begged him much that he would not send them away out of the country."
+   },
+   {
+    "v": "5:11",
+    "t": "Now on the mountainside there was a great herd of pigs feeding."
+   },
+   {
+    "v": "5:12",
+    "t": "All the demons begged him, saying, “Send us into the pigs, that we may enter into them.”"
+   },
+   {
+    "v": "5:13",
+    "t": "At once Jesus gave them permission. The unclean spirits came out and entered into the pigs. The herd of about two thousand rushed down the steep bank into the sea, and they were drowned in the sea."
+   },
+   {
+    "v": "5:14",
+    "t": "Those who fed them fled, and told it in the city and in the country. The people came to see what it was that had happened."
+   },
    {
     "v": "5:15",
     "t": "They came to Jesus, and saw him who had been possessed by demons sitting, clothed, and in his right mind, even him who had the legion; and they were afraid."
+   },
+   {
+    "v": "5:16",
+    "t": "Those who saw it declared to them what happened to him who was possessed by demons, and about the pigs."
+   },
+   {
+    "v": "5:17",
+    "t": "They began to beg him to depart from their region."
    },
    {
     "v": "5:18",
@@ -559,8 +835,12 @@
   "day": "2027-01-13",
   "title": "She Touched His Clothes",
   "emoji": "🧥",
-  "ref": "Mark 5:25-29, 33-34",
+  "ref": "Mark 5:24-34",
   "passage": [
+   {
+    "v": "5:24",
+    "t": "He went with him, and a great multitude followed him, and they pressed upon him on all sides."
+   },
    {
     "v": "5:25",
     "t": "A certain woman, who had an issue of blood for twelve years,"
@@ -580,6 +860,18 @@
    {
     "v": "5:29",
     "t": "Immediately the flow of her blood was dried up, and she felt in her body that she was healed of her affliction."
+   },
+   {
+    "v": "5:30",
+    "t": "Immediately Jesus, perceiving in himself that the power had gone out from him, turned around in the crowd, and asked, “Who touched my clothes?”"
+   },
+   {
+    "v": "5:31",
+    "t": "His disciples said to him, “You see the multitude pressing against you, and you say, ‘Who touched me?’ ”"
+   },
+   {
+    "v": "5:32",
+    "t": "He looked around to see her who had done this thing."
    },
    {
     "v": "5:33",
@@ -614,7 +906,7 @@
   "day": "2027-01-14",
   "title": "Come Away and Rest",
   "emoji": "🏕️",
-  "ref": "Mark 6:30-34",
+  "ref": "Mark 6:30-36",
   "passage": [
    {
     "v": "6:30",
@@ -635,6 +927,14 @@
    {
     "v": "6:34",
     "t": "Jesus came out, saw a great multitude, and he had compassion on them, because they were like sheep without a shepherd, and he began to teach them many things."
+   },
+   {
+    "v": "6:35",
+    "t": "When it was late in the day, his disciples came to him, and said, “This place is deserted, and it is late in the day."
+   },
+   {
+    "v": "6:36",
+    "t": "Send them away, that they may go into the surrounding country and villages, and buy themselves bread, for they have nothing to eat.”"
    }
   ],
   "verse": {
@@ -720,8 +1020,16 @@
   "day": "2027-01-16",
   "title": "It Is I",
   "emoji": "🌊",
-  "ref": "Mark 6:47-51",
+  "ref": "Mark 6:45-52",
   "passage": [
+   {
+    "v": "6:45",
+    "t": "Immediately he made his disciples get into the boat, and to go ahead to the other side, to Bethsaida, while he himself sent the multitude away."
+   },
+   {
+    "v": "6:46",
+    "t": "After he had taken leave of them, he went up the mountain to pray."
+   },
    {
     "v": "6:47",
     "t": "When evening had come, the boat was in the middle of the sea, and he was alone on the land."
@@ -741,6 +1049,10 @@
    {
     "v": "6:51",
     "t": "He got into the boat with them; and the wind ceased, and they were very amazed among themselves, and marveled;"
+   },
+   {
+    "v": "6:52",
+    "t": "for they hadn’t understood about the loaves, but their hearts were hardened."
    }
   ],
   "verse": {
@@ -767,8 +1079,12 @@
   "day": "2027-01-17",
   "title": "Be Opened",
   "emoji": "👂",
-  "ref": "Mark 7:32-37",
+  "ref": "Mark 7:31-37",
   "passage": [
+   {
+    "v": "7:31",
+    "t": "Again he departed from the borders of Tyre and Sidon, and came to the sea of Galilee, through the middle of the region of Decapolis."
+   },
    {
     "v": "7:32",
     "t": "They brought to him one who was deaf and had an impediment in his speech. They begged him to lay his hand on him."
@@ -818,7 +1134,7 @@
   "day": "2027-01-18",
   "title": "Now I See Clearly",
   "emoji": "👀",
-  "ref": "Mark 8:22-25",
+  "ref": "Mark 8:22-26",
   "passage": [
    {
     "v": "8:22",
@@ -835,6 +1151,10 @@
    {
     "v": "8:25",
     "t": "Then again he laid his hands on his eyes. He looked intently, and was restored, and saw everyone clearly."
+   },
+   {
+    "v": "8:26",
+    "t": "He sent him away to his house, saying, “Don’t enter into the village, nor tell anyone in the village.”"
    }
   ],
   "verse": {
@@ -861,7 +1181,7 @@
   "day": "2027-01-19",
   "title": "Who Is Jesus?",
   "emoji": "❓",
-  "ref": "Mark 8:27-29",
+  "ref": "Mark 8:27-33",
   "passage": [
    {
     "v": "8:27",
@@ -874,6 +1194,22 @@
    {
     "v": "8:29",
     "t": "He said to them, “But who do you say that I am?” Peter answered, “You are the Christ.”"
+   },
+   {
+    "v": "8:30",
+    "t": "He commanded them that they should tell no one about him."
+   },
+   {
+    "v": "8:31",
+    "t": "He began to teach them that the Son of Man must suffer many things, and be rejected by the elders, the chief priests, and the scribes, and be killed, and after three days rise again."
+   },
+   {
+    "v": "8:32",
+    "t": "He spoke to them openly. Peter took him, and began to rebuke him."
+   },
+   {
+    "v": "8:33",
+    "t": "But he, turning around, and seeing his disciples, rebuked Peter, and said, “Get behind me, Satan! For you have in mind not the things of God, but the things of men.”"
    }
   ],
   "verse": {
@@ -900,7 +1236,7 @@
   "day": "2027-01-20",
   "title": "Listen to Him",
   "emoji": "⛰️",
-  "ref": "Mark 9:2-8",
+  "ref": "Mark 9:2-10",
   "passage": [
    {
     "v": "9:2",
@@ -929,6 +1265,14 @@
    {
     "v": "9:8",
     "t": "Suddenly looking around, they saw no one with them any more, except Jesus only."
+   },
+   {
+    "v": "9:9",
+    "t": "As they were coming down from the mountain, he commanded them that they should tell no one what things they had seen, until after the Son of Man had risen from the dead."
+   },
+   {
+    "v": "9:10",
+    "t": "They kept this saying to themselves, questioning what the “rising from the dead” meant."
    }
   ],
   "verse": {
@@ -955,11 +1299,43 @@
   "day": "2027-01-21",
   "title": "Help My Unbelief",
   "emoji": "🤲",
-  "ref": "Mark 9:17, 23-24, 27",
+  "ref": "Mark 9:14-29",
   "passage": [
+   {
+    "v": "9:14",
+    "t": "Coming to the disciples, he saw a great multitude around them, and scribes questioning them."
+   },
+   {
+    "v": "9:15",
+    "t": "Immediately all the multitude, when they saw him, were greatly amazed, and running to him, greeted him."
+   },
+   {
+    "v": "9:16",
+    "t": "He asked the scribes, “What are you asking them?”"
+   },
    {
     "v": "9:17",
     "t": "One of the multitude answered, “Teacher, I brought to you my son, who has a mute spirit;"
+   },
+   {
+    "v": "9:18",
+    "t": "and wherever it seizes him, it throws him down, and he foams at the mouth, and grinds his teeth, and wastes away. I asked your disciples to cast it out, and they weren’t able.”"
+   },
+   {
+    "v": "9:19",
+    "t": "He answered him, “Unbelieving generation, how long shall I be with you? How long shall I bear with you? Bring him to me.”"
+   },
+   {
+    "v": "9:20",
+    "t": "They brought him to him, and when he saw him, immediately the spirit convulsed him, and he fell on the ground, wallowing and foaming at the mouth."
+   },
+   {
+    "v": "9:21",
+    "t": "He asked his father, “How long has it been since this has come to him?” He said, “From childhood."
+   },
+   {
+    "v": "9:22",
+    "t": "Often it has cast him both into the fire and into the water to destroy him. But if you can do anything, have compassion on us, and help us.”"
    },
    {
     "v": "9:23",
@@ -970,8 +1346,24 @@
     "t": "Immediately the father of the child cried out with tears, “I believe. Help my unbelief!”"
    },
    {
+    "v": "9:25",
+    "t": "When Jesus saw that a multitude came running together, he rebuked the unclean spirit, saying to him, “You mute and deaf spirit, I command you, come out of him, and never enter him again!”"
+   },
+   {
+    "v": "9:26",
+    "t": "After crying out and convulsing him greatly, it came out of him. The boy became like one dead, so much that most of them said, “He is dead.”"
+   },
+   {
     "v": "9:27",
     "t": "But Jesus took him by the hand, and raised him up; and he arose."
+   },
+   {
+    "v": "9:28",
+    "t": "When he had come into the house, his disciples asked him privately, “Why couldn’t we cast it out?”"
+   },
+   {
+    "v": "9:29",
+    "t": "He said to them, “This kind can come out by nothing, except by prayer and fasting.”"
    }
   ],
   "verse": {
@@ -998,8 +1390,20 @@
   "day": "2027-01-22",
   "title": "Who Is the Greatest?",
   "emoji": "🏅",
-  "ref": "Mark 9:33-37",
+  "ref": "Mark 9:30-37",
   "passage": [
+   {
+    "v": "9:30",
+    "t": "They went out from there, and passed through Galilee. He didn’t want anyone to know it."
+   },
+   {
+    "v": "9:31",
+    "t": "For he was teaching his disciples, and said to them, “The Son of Man is being handed over to the hands of men, and they will kill him; and when he is killed, on the third day he will rise again.”"
+   },
+   {
+    "v": "9:32",
+    "t": "But they didn’t understand the saying, and were afraid to ask him."
+   },
    {
     "v": "9:33",
     "t": "He came to Capernaum, and when he was in the house he asked them, “What were you arguing among yourselves on the way?”"
@@ -1088,11 +1492,23 @@
   "day": "2027-01-24",
   "title": "All Things Are Possible",
   "emoji": "💎",
-  "ref": "Mark 10:17, 21-22, 27",
+  "ref": "Mark 10:17-27",
   "passage": [
    {
     "v": "10:17",
     "t": "As he was going out into the way, one ran to him, knelt before him, and asked him, “Good Teacher, what shall I do that I may inherit eternal life?”"
+   },
+   {
+    "v": "10:18",
+    "t": "Jesus said to him, “Why do you call me good? No one is good except one—God."
+   },
+   {
+    "v": "10:19",
+    "t": "You know the commandments: ‘Do not murder,’ ‘Do not commit adultery,’ ‘Do not steal,’ ‘Do not give false testimony,’ ‘Do not defraud,’ ‘Honor your father and mother.’ ”"
+   },
+   {
+    "v": "10:20",
+    "t": "He said to him, “Teacher, I have observed all these things from my youth.”"
    },
    {
     "v": "10:21",
@@ -1101,6 +1517,22 @@
    {
     "v": "10:22",
     "t": "But his face fell at that saying, and he went away sorrowful, for he was one who had great possessions."
+   },
+   {
+    "v": "10:23",
+    "t": "Jesus looked around, and said to his disciples, “How difficult it is for those who have riches to enter into God’s Kingdom!”"
+   },
+   {
+    "v": "10:24",
+    "t": "The disciples were amazed at his words. But Jesus answered again, “Children, how hard it is for those who trust in riches to enter into God’s Kingdom!"
+   },
+   {
+    "v": "10:25",
+    "t": "It is easier for a camel to go through a needle’s eye than for a rich man to enter into God’s Kingdom.”"
+   },
+   {
+    "v": "10:26",
+    "t": "They were exceedingly astonished, saying to him, “Then who can be saved?”"
    },
    {
     "v": "10:27",
@@ -1186,8 +1618,32 @@
   "day": "2027-01-26",
   "title": "Hosanna to the King",
   "emoji": "🌿",
-  "ref": "Mark 11:7-10",
+  "ref": "Mark 11:1-11",
   "passage": [
+   {
+    "v": "11:1",
+    "t": "When they came near to Jerusalem, to Bethsphage and Bethany, at the Mount of Olives, he sent two of his disciples,"
+   },
+   {
+    "v": "11:2",
+    "t": "and said to them, “Go your way into the village that is opposite you. Immediately as you enter into it, you will find a young donkey tied, on which no one has sat. Untie him, and bring him."
+   },
+   {
+    "v": "11:3",
+    "t": "If anyone asks you, ‘Why are you doing this?’ say, ‘The Lord needs him;’ and immediately he will send him back here.”"
+   },
+   {
+    "v": "11:4",
+    "t": "They went away, and found a young donkey tied at the door outside in the open street, and they untied him."
+   },
+   {
+    "v": "11:5",
+    "t": "Some of those who stood there asked them, “What are you doing, untying the young donkey?”"
+   },
+   {
+    "v": "11:6",
+    "t": "They said to them just as Jesus had said, and they let them go."
+   },
    {
     "v": "11:7",
     "t": "They brought the young donkey to Jesus, and threw their garments on it, and Jesus sat on it."
@@ -1203,6 +1659,10 @@
    {
     "v": "11:10",
     "t": "Blessed is the kingdom of our father David that is coming in the name of the Lord! Hosanna in the highest!”"
+   },
+   {
+    "v": "11:11",
+    "t": "Jesus entered into the temple in Jerusalem. When he had looked around at everything, it being now evening, he went out to Bethany with the twelve."
    }
   ],
   "verse": {
@@ -1229,7 +1689,7 @@
   "day": "2027-01-27",
   "title": "The Greatest Commandment",
   "emoji": "❤️",
-  "ref": "Mark 12:28-31",
+  "ref": "Mark 12:28-34",
   "passage": [
    {
     "v": "12:28",
@@ -1246,6 +1706,18 @@
    {
     "v": "12:31",
     "t": "The second is like this, ‘You shall love your neighbor as yourself.’ There is no other commandment greater than these.”"
+   },
+   {
+    "v": "12:32",
+    "t": "The scribe said to him, “Truly, teacher, you have said well that he is one, and there is none other but he,"
+   },
+   {
+    "v": "12:33",
+    "t": "and to love him with all the heart, and with all the understanding, with all the soul, and with all the strength, and to love his neighbor as himself, is more important than all whole burnt offerings and sacrifices.”"
+   },
+   {
+    "v": "12:34",
+    "t": "When Jesus saw that he answered wisely, he said to him, “You are not far from God’s Kingdom.” No one dared ask him any question after that."
    }
   ],
   "verse": {
@@ -1272,8 +1744,20 @@
   "day": "2027-01-28",
   "title": "Two Small Coins",
   "emoji": "🪙",
-  "ref": "Mark 12:41-44",
+  "ref": "Mark 12:38-44",
   "passage": [
+   {
+    "v": "12:38",
+    "t": "In his teaching he said to them, “Beware of the scribes, who like to walk in long robes, and to get greetings in the marketplaces,"
+   },
+   {
+    "v": "12:39",
+    "t": "and the best seats in the synagogues, and the best places at feasts:"
+   },
+   {
+    "v": "12:40",
+    "t": "those who devour widows’ houses, and for a pretense make long prayers. These will receive greater condemnation.”"
+   },
    {
     "v": "12:41",
     "t": "Jesus sat down opposite the treasury, and saw how the multitude cast money into the treasury. Many who were rich cast in much."
@@ -1315,8 +1799,28 @@
   "day": "2027-01-29",
   "title": "The Bread and Cup",
   "emoji": "🍇",
-  "ref": "Mark 14:22-25",
+  "ref": "Mark 14:17-26",
   "passage": [
+   {
+    "v": "14:17",
+    "t": "When it was evening he came with the twelve."
+   },
+   {
+    "v": "14:18",
+    "t": "As they sat and were eating, Jesus said, “Most certainly I tell you, one of you will betray me—he who eats with me.”"
+   },
+   {
+    "v": "14:19",
+    "t": "They began to be sorrowful, and to ask him one by one, “Surely not I?” And another said, “Surely not I?”"
+   },
+   {
+    "v": "14:20",
+    "t": "He answered them, “It is one of the twelve, he who dips with me in the dish."
+   },
+   {
+    "v": "14:21",
+    "t": "For the Son of Man goes, even as it is written about him, but woe to that man by whom the Son of Man is betrayed! It would be better for that man if he had not been born.”"
+   },
    {
     "v": "14:22",
     "t": "As they were eating, Jesus took bread, and when he had blessed, he broke it, and gave to them, and said, “Take, eat. This is my body.”"
@@ -1332,6 +1836,10 @@
    {
     "v": "14:25",
     "t": "Most certainly I tell you, I will no more drink of the fruit of the vine, until that day when I drink it anew in God’s Kingdom.”"
+   },
+   {
+    "v": "14:26",
+    "t": "When they had sung a hymn, they went out to the Mount of Olives."
    }
   ],
   "verse": {
@@ -1358,7 +1866,7 @@
   "day": "2027-01-30",
   "title": "The Day of the Cross",
   "emoji": "✝️",
-  "ref": "Mark 15:33-34, 37-39",
+  "ref": "Mark 15:33-41",
   "passage": [
    {
     "v": "15:33",
@@ -1367,6 +1875,14 @@
    {
     "v": "15:34",
     "t": "At the ninth hour Jesus cried with a loud voice, saying, “Eloi, Eloi, lama sabachthani?” which is, being interpreted, “My God, my God, why have you forsaken me?”"
+   },
+   {
+    "v": "15:35",
+    "t": "Some of those who stood by, when they heard it, said, “Behold, he is calling Elijah.”"
+   },
+   {
+    "v": "15:36",
+    "t": "One ran, and filling a sponge full of vinegar, put it on a reed, and gave it to him to drink, saying, “Let him be. Let’s see whether Elijah comes to take him down.”"
    },
    {
     "v": "15:37",
@@ -1379,6 +1895,14 @@
    {
     "v": "15:39",
     "t": "When the centurion, who stood by opposite him, saw that he cried out like this and breathed his last, he said, “Truly this man was the Son of God!”"
+   },
+   {
+    "v": "15:40",
+    "t": "There were also women watching from afar, among whom were both Mary Magdalene, and Mary the mother of James the less and of Joses, and Salome;"
+   },
+   {
+    "v": "15:41",
+    "t": "who, when he was in Galilee, followed him and served him; and many other women who came up with him to Jerusalem."
    }
   ],
   "verse": {
@@ -1405,8 +1929,12 @@
   "day": "2027-01-31",
   "title": "He Has Risen",
   "emoji": "🌅",
-  "ref": "Mark 16:2-7",
+  "ref": "Mark 16:1-8",
   "passage": [
+   {
+    "v": "16:1",
+    "t": "When the Sabbath was past, Mary Magdalene, and Mary the mother of James, and Salome, bought spices, that they might come and anoint him."
+   },
    {
     "v": "16:2",
     "t": "Very early on the first day of the week, they came to the tomb when the sun had risen."
@@ -1430,6 +1958,10 @@
    {
     "v": "16:7",
     "t": "But go, tell his disciples and Peter, ‘He goes before you into Galilee. There you will see him, as he said to you.’”"
+   },
+   {
+    "v": "16:8",
+    "t": "They went out, and fled from the tomb, for trembling and astonishment had come on them. They said nothing to anyone; for they were afraid."
    }
   ],
   "verse": {
