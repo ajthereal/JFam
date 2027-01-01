@@ -9,6 +9,9 @@
    k = 'give'  a parent handed over a bought reward: d = {e}
    k = 'cash'  a parent gave real money out: d = {m, c, rp, jar: 'give'|'save'|'spend'}
    k = 'jar'   a kid divided money: d = {m, give, save, spend} (coins, taken from Unsorted)
+   k = 'year'  a parent's own yearly reading: d = {plan, m, day, part: 'ot'|'nt'|'ps'} one reading done,
+               or d = {plan, m, skip: day} "Skip to today": days before skip that were not done stop waiting.
+               A 'rev' with ok 0 on a reading takes it back.
    k = 'talk'  family time: d = {plan, day, m, t, to}. Without 'to' it is m's own answer for that day (t may be empty,
                "shared out loud"), newest wins. With 'to' it is a reply by m to member 'to', all kept.
    A 'done' with need:1 (a paid job marked by a kid) waits for a parent's 'rev' ok 1 before it counts.
@@ -140,6 +143,83 @@
     return pd && pd.d.verse ? { ref: pd.d.verse.ref, t: JF.verseText(pd.d.verse.t) } : null;
   };
 
+  /* ---------- yearly reading (parents only) ---------- */
+  // USFM code, name, chapters. The codes are the ones Bible apps use in links.
+  JF.BOOKS = ('GEN Genesis 50|EXO Exodus 40|LEV Leviticus 27|NUM Numbers 36|DEU Deuteronomy 34|JOS Joshua 24|JDG Judges 21|RUT Ruth 4|1SA 1 Samuel 31|2SA 2 Samuel 24|' +
+    '1KI 1 Kings 22|2KI 2 Kings 25|1CH 1 Chronicles 29|2CH 2 Chronicles 36|EZR Ezra 10|NEH Nehemiah 13|EST Esther 10|JOB Job 42|PSA Psalms 150|PRO Proverbs 31|' +
+    'ECC Ecclesiastes 12|SNG Song of Songs 8|ISA Isaiah 66|JER Jeremiah 52|LAM Lamentations 5|EZK Ezekiel 48|DAN Daniel 12|HOS Hosea 14|JOL Joel 3|AMO Amos 9|' +
+    'OBA Obadiah 1|JON Jonah 4|MIC Micah 7|NAM Nahum 3|HAB Habakkuk 3|ZEP Zephaniah 3|HAG Haggai 2|ZEC Zechariah 14|MAL Malachi 4|MAT Matthew 28|MRK Mark 16|' +
+    'LUK Luke 24|JHN John 21|ACT Acts 28|ROM Romans 16|1CO 1 Corinthians 16|2CO 2 Corinthians 13|GAL Galatians 6|EPH Ephesians 6|PHP Philippians 4|COL Colossians 4|' +
+    '1TH 1 Thessalonians 5|2TH 2 Thessalonians 3|1TI 1 Timothy 6|2TI 2 Timothy 4|TIT Titus 3|PHM Philemon 1|HEB Hebrews 13|JAS James 5|1PE 1 Peter 5|2PE 2 Peter 3|' +
+    '1JN 1 John 5|2JN 2 John 1|3JN 3 John 1|JUD Jude 1|REV Revelation 22').split('|').reduce(function (o, x) {
+    var m = /^(\S+) (.+) (\d+)$/.exec(x); o[m[1]] = { name: m[2], ch: +m[3] }; return o;
+  }, {});
+  JF.YEAR_PARTS = ['ot', 'nt', 'ps'];
+  // YouVersion ids for the "Open in Bible app" link. Checked on bible.com.
+  JF.BIBLE_APP = { MSG: 97, ESV: 59, NIV: 111 };
+  JF.years = {};
+  JF.setYear = function (p) { if (p && p.id && p.days && p.days.length) JF.years[p.id] = p; };
+  JF.yearPlan = function (id) { return JF.years[id] || null; };
+  JF.yearList = function () { return Object.keys(JF.years).map(function (k) { return JF.years[k]; }).sort(function (a, b) { return a.from < b.from ? -1 : 1; }); };
+  // The yearly plan for a day: the one covering it, else the newest one that started.
+  JF.yearFor = function (day) {
+    var l = JF.yearList(), out = null;
+    l.forEach(function (p) { if (p.from <= day) out = p; });
+    return l.filter(function (p) { return day >= p.from && day <= p.to; })[0] || out || l[0] || null;
+  };
+  // 'GEN.1-3' chapters, 'GEN.50' one chapter, 'MAT.5.1-22' verses of one chapter.
+  JF.yearSeg = function (s) {
+    var m = /^([1-3A-Z]{3})\.(\d+)(?:-(\d+)|\.(\d+)-(\d+))?$/.exec(String(s).trim());
+    if (!m || !JF.BOOKS[m[1]]) return null;
+    var c = +m[2];
+    if (m[4]) return { b: m[1], c1: c, c2: c, v1: +m[4], v2: +m[5] };
+    return { b: m[1], c1: c, c2: m[3] ? +m[3] : c };
+  };
+  JF.yearParts = function (str) { return String(str || '').split(',').map(JF.yearSeg).filter(Boolean); };
+  // The three readings of a plan day: [{part, segs, ref}].
+  JF.yearDay = function (plan, day) {
+    if (!plan || day < plan.from || day > plan.to) return null;
+    var i = JF.daysBetween(plan.from, day), line = plan.days[i];
+    if (!line) return null;
+    var bits = String(line).split('|');
+    return { i: i, day: day, reads: JF.YEAR_PARTS.map(function (p, n) { var segs = JF.yearParts(bits[n]); return { part: p, segs: segs, ref: JF.yearRef(segs) }; }) };
+  };
+  JF.yearRef = function (segs) {
+    return segs.map(function (s) {
+      var bk = JF.BOOKS[s.b], one = bk.ch === 1, nm = s.b === 'PSA' && s.c1 === s.c2 ? 'Psalm' : bk.name;
+      if (s.v1) return nm + ' ' + (one ? '' : s.c1 + ':') + s.v1 + '–' + s.v2;
+      if (one) return nm;
+      return nm + ' ' + s.c1 + (s.c2 > s.c1 ? '–' + s.c2 : '');
+    }).join(', ');
+  };
+  JF.yearKind = function (r) { return r.part === 'ot' ? 'Old Testament' : r.part === 'nt' ? 'New Testament' : r.segs[0] && r.segs[0].b === 'PRO' ? 'Proverbs' : 'Psalms'; };
+  // The chapter where a reading starts, in the Bible app, in the chosen version.
+  JF.bibleAppLink = function (seg, ver) {
+    if (!seg) return '';
+    var v = JF.BIBLE_APP[ver] ? ver : 'MSG';
+    return 'https://www.bible.com/bible/' + JF.BIBLE_APP[v] + '/' + seg.b + '.' + seg.c1 + '.' + v;
+  };
+  // One parent's progress. 'waiting' are the plan days before today that are not done, after the last skip.
+  // 'next' is the day to read now: the first waiting day, else today (or null once the plan is over and all done).
+  JF.yearOf = function (S, mid, plan, today) {
+    today = today || S.today;
+    var y = (plan && S.yearBy[plan.id + '|' + mid]) || { done: {}, skip: '', days: {} };
+    function got(day, part) { var x = y.done[day]; return !!(x && x[part] && x[part].length); }
+    function full(day) { return JF.YEAR_PARTS.every(function (p) { return got(day, p); }); }
+    var out = { got: got, full: full, done: y.done, skip: y.skip, count: 0, total: plan ? plan.days.length : 0, waiting: [], next: null, streak: 0, readToday: !!y.days[today] };
+    if (!plan) return out;
+    var start = y.skip > plan.from ? y.skip : plan.from;
+    for (var i = 0; i < plan.days.length; i++) {
+      var day = JF.addDays(plan.from, i);
+      if (full(day)) out.count++;
+      else if (day >= start && day < today) out.waiting.push(day);
+    }
+    out.next = out.waiting[0] || (today >= plan.from && today <= plan.to ? today : today < plan.from ? plan.from : null);
+    var d = y.days[today] ? today : JF.addDays(today, -1);
+    while (y.days[d]) { out.streak++; d = JF.addDays(d, -1); }
+    return out;
+  };
+
   /* ---------- log ---------- */
   function hash(str) { var h = 5381; for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
   // A row that cannot be understood is kept as it came (raw), never dropped, so a full write can never erase it.
@@ -250,7 +330,7 @@
   /* ---------- build state ---------- */
   JF.build = function (log, today) {
     today = today || JF.dayOf();
-    var S = { recs: {}, dones: [], buys: [], bonuses: [], cash: [], jars: [], bibles: [], revs: {}, gives: {}, talk: {}, today: today };
+    var S = { recs: {}, dones: [], buys: [], bonuses: [], cash: [], jars: [], bibles: [], years: [], revs: {}, gives: {}, talk: {}, today: today };
     var revs = {}; // every review of one event, oldest first
     ['member', 'quest', 'reward', 'ev', 'item', 'fgoal', 'goal', 'pray', 'set', 'little'].forEach(function (t) { S.recs[t] = {}; });
     var recTs = {};
@@ -273,6 +353,7 @@
       else if (e.k === 'cash') S.cash.push(e);
       else if (e.k === 'jar') S.jars.push(e);
       else if (e.k === 'bible') S.bibles.push(e);
+      else if (e.k === 'year' && d.plan && d.m) S.years.push(e);
       else if (e.k === 'talk' && d.day && d.m) {
         var tk = S.talk[d.day] || (S.talk[d.day] = { by: {}, replies: {} });
         if (d.to) (tk.replies[d.to] || (tk.replies[d.to] = [])).push(e); else tk.by[d.m] = e;
@@ -342,6 +423,17 @@
       var b = S.bibleBy[key] || (S.bibleBy[key] = {});
       if (what === 'read' || what === 'pray') { if (b[what]) e.lost = true; else b[what] = e; }
       else if (what === 'note') b.note = e;
+    });
+    // Yearly reading: a reading is done while one of its taps is not taken back. The newest skip wins.
+    S.yearBy = {};
+    S.years.forEach(function (e) {
+      var d = e.d, y = S.yearBy[d.plan + '|' + d.m] || (S.yearBy[d.plan + '|' + d.m] = { done: {}, skip: '', days: {} });
+      if (d.skip) { if (String(d.skip) > y.skip) y.skip = String(d.skip); return; }
+      if (!d.day || JF.YEAR_PARTS.indexOf(d.part) < 0) return;
+      var r = S.revs[e.id]; if (r && !r.d.ok) return;
+      var x = y.done[d.day] || (y.done[d.day] = {});
+      if (!x[d.part]) x[d.part] = [];
+      x[d.part].push(e); y.days[JF.dayOf(e.ts)] = 1;
     });
     S.toGive = S.buys.filter(function (e) { return e.st === 'waiting'; });
 

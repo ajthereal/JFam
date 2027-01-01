@@ -32,4 +32,6 @@ Live: https://ajthereal.github.io/JFam/
 - `js/ui.js` sheets, toasts, sound, confetti.
 - `js/app.js` screens and actions.
 
+- `js/plan-bible2027.js` Bible in 2027, the parents' own yearly plan: each day an Old Testament, a New Testament and a Psalms or Proverbs reading, the whole Bible in 365 days. Progress is `year` events, one set per parent. Missed days wait; Skip to today starts fresh. Open in Bible app links to YouVersion (MSG, ESV or NIV, picked per parent on each device).
+- `data/bible/*.json` the World English Bible (public domain), one file per book, fetched when a reading needs it and kept offline by the service worker.
 - `js/plan-dec2026.js`, `js/plan-jan2027.js` the Bible plans (public domain WEB text, both reading versions). The `-deep.js` files are the parents' study notes. Loaded as scripts.

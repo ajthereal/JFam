@@ -7,6 +7,7 @@
   // The Bible plans are plain script files. If one did not load, the Bible screens say so instead of staying empty.
   if (window.JFPlan) JF.setPlan(window.JFPlan);
   (window.JFPlans || []).forEach(JF.setPlan);
+  (window.JFYears || []).forEach(JF.setYear);
 
   var QUEST_EMO = ['🛏️', '🪥', '⏰', '🎒', '📚', '✏️', '🧸', '🍽️', '🧺', '🧹', '🪴', '🐱', '🚿', '📖', '🙏', '🌙', '🚗', '🗑️', '👟', '🥦', '🎹', '🏃', '💧', '⭐'];
   var REWARD_EMO = ['🎮', '📺', '🍦', '🍕', '🎲', '🦉', '🏊', '🎁', '🧁', '🛝', '🎨', '📚', '🍿', '🧋', '⚽', '🎟️'];
@@ -169,7 +170,11 @@
     else {
       var tabsOk = isParent() ? PARENT_TABS : KID_TABS;
       if (tabsOk.indexOf(V.tab) < 0) V.tab = 'home';
-      if (V.screen === 'bible') {
+      if (V.screen === 'year' && !isParent()) V.screen = null; // the yearly reading is for parents only
+      if (V.screen === 'year') {
+        root.classList.add('full'); tabs.innerHTML = '';
+        root.innerHTML = banners() + yearScreen();
+      } else if (V.screen === 'bible') {
         root.classList.add('full'); tabs.innerHTML = '';
         root.innerHTML = banners() + bibleScreen();
       } else {
@@ -577,15 +582,28 @@
   /* ================= parent: Tonight ================= */
   function famStartCard() {
     var pl = planAt();
-    if (!pl) return '<div class="card"><h3>Family time</h3><p class="mute" style="font-weight:600;margin:6px 0 0">The Bible plan did not load on this device. Close JFam and open it again while online.</p></div>';
+    if (!pl) return '<div class="card"><h3>Family time</h3><p class="mute" style="font-weight:600;margin:6px 0 0">The Bible plan did not load on this device. Close JFam and open it again while online.</p></div>' + myReadingCard();
     var pn = planNow(), d = pn.d, done = pn.state === 'in' && allMarked(S.today), title = d.title, sub = d.ref, btn, line = 'Five minutes, one phone on the table, all of you together.';
     if (pn.state === 'before') { sub = 'Starts on ' + fmtDay(pl.from, { weekday: 'long', day: 'numeric', month: 'long' }); btn = 'Peek at day 1'; }
     else if (pn.state === 'after') { title = JF.month(pl) + ' plan finished'; sub = 'Every day is still here to read again.'; btn = 'Read a day again'; line = ''; }
     else btn = done ? 'Read it again' : 'Start family time';
     return '<section class="night"><div class="row" style="gap:14px"><span class="big" aria-hidden="true">' + esc(d.emoji) + '</span><div class="grow"><h2>' + esc(title) + '</h2><div class="sub">' + esc(sub) + '</div></div></div>' +
       (done ? '<div class="line">✓ Done tonight</div>' : line ? '<div class="line">' + line + '</div>' : '') +
-      '<button class="nbtn" data-a="' + (pn.state === 'after' ? 'pickday' : 'ftstart') + '">' + btn + '</button></section>' +
-      '<button class="quiet" data-a="bself">Read on my own</button>';
+      '<button class="nbtn" data-a="' + (pn.state === 'after' ? 'pickday' : 'ftstart') + '">' + btn + '</button></section>' + myReadingCard();
+  }
+  // A parent's own reading: the yearly plan and the study notes for the family passage.
+  function myReadingCard() {
+    var yp = JF.yearFor(S.today), out = '';
+    if (yp) {
+      var yo = JF.yearOf(S, me().id, yp), sub;
+      if (yo.waiting.length) sub = 'Day ' + (JF.daysBetween(yp.from, yo.next) + 1) + ' is waiting for you';
+      else if (S.today > yp.to) sub = 'Finished. ' + yo.count + ' of ' + yo.total + ' days read.';
+      else if (S.today >= yp.from && yo.full(S.today)) sub = '✓ Done today. ' + yo.count + ' of ' + yo.total + ' days.';
+      else { var yd = JF.yearDay(yp, yo.next); sub = yd ? yd.reads.map(function (r) { return r.ref; }).join(', ') : ''; }
+      out += bigRow('📖', yp.title, sub, 'data-a="yopen"');
+    }
+    out += bigRow('🕯️', 'Study the family passage', 'Tonight\'s reading, with notes just for you', 'data-a="bself"');
+    return '<section class="card rows"><h3 style="margin:12px 0 2px">My own reading</h3>' + out + '</section>';
   }
   function jobsCard(list, kid) {
     if (!list.length) return '';
@@ -807,6 +825,101 @@
     deepTimer = setTimeout(function () { noteSave(day, val, true); }, 700);
   });
   function closeBible() { hush(); V.screen = null; V.bible = null; window.scrollTo(0, 0); render(); }
+
+  /* ================= parents: Bible in a year ================= */
+  // Bible text is one file per book in data/bible, fetched when a reading needs it. The service worker keeps it for offline.
+  var BIB = {};
+  function loadBook(code) {
+    var b = BIB[code];
+    if (b && (b.st === 'ok' || b.st === 'load')) return b;
+    b = BIB[code] = { st: 'load' };
+    fetch('data/bible/' + code + '.json').then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (d) {
+      if (!d || !d.c || !d.c.length) throw new Error('empty');
+      BIB[code] = { st: 'ok', d: d }; render();
+    }).catch(function () {
+      BIB[code] = { st: 'err', msg: navigator.onLine === false ? 'You are offline, and ' + JF.BOOKS[code].name + ' is not saved on this device yet.' : JF.BOOKS[code].name + ' did not load. Check the internet and try again.' };
+      render();
+    });
+    return BIB[code];
+  }
+  function verKey() { return 'jf-bver|' + (me() ? me().id : ''); }
+  function bibleVer() { try { var v = localStorage.getItem(verKey()); return JF.BIBLE_APP[v] ? v : 'MSG'; } catch (e) { return 'MSG'; } }
+  function openYear(day) { hush(); V.screen = 'year'; V.year = { day: day || null, open: null }; window.scrollTo(0, 0); render(); }
+  function readText(r) {
+    var parts = r.segs.map(function (g) {
+      var b = loadBook(g.b);
+      if (b.st === 'load') return '<p class="mute" style="font-weight:700">Loading ' + esc(JF.BOOKS[g.b].name) + '…</p>';
+      if (b.st === 'err') return '<div class="frie" role="alert">' + esc(b.msg) + ' <button class="btn sm alt" data-a="yretry" data-v="' + esc(g.b) + '" style="margin-top:8px">Try again</button></div>';
+      var out = '', d = b.d;
+      for (var c = g.c1; c <= g.c2; c++) {
+        var vs = d.c[c - 1] || [], v1 = g.v1 || 1, v2 = g.v2 || vs.length;
+        if (g.c2 > g.c1 || r.segs.length > 1) out += '<h4 style="margin:12px 0 6px;font-size:16px">' + esc((g.b === 'PSA' ? 'Psalm' : JF.BOOKS[g.b].name) + (JF.BOOKS[g.b].ch > 1 ? ' ' + c : '')) + '</h4>';
+        for (var v = v1; v <= v2; v++) {
+          var h = d.h && d.h[c + ':' + v];
+          if (h) out += '<p style="font-style:italic;font-size:15px;color:var(--mute)">' + esc(h) + '</p>';
+          if (vs[v - 1]) out += '<p><sup>' + v + '</sup>' + esc(vs[v - 1]) + '</p>';
+        }
+      }
+      return out;
+    }).join('');
+    return '<div class="passage" style="box-shadow:none;padding:6px 0 0;margin:10px 0 0"><div class="ph"><span>World English Bible</span></div>' + parts + '</div>';
+  }
+  function yearScreen() {
+    var m = me(), yp = JF.yearFor(S.today);
+    var head = '<div class="bhead"><button class="back" data-a="yback" aria-label="Back">‹ Back</button><h1>' + esc(yp ? yp.title : 'Bible in a year') + '</h1></div>';
+    if (!yp) return '<div style="max-width:760px;margin:0 auto">' + head + '<div class="card"><div class="empty"><span class="big">📖</span>The yearly plan did not load on this device. Close JFam and open it again while online.</div></div></div>';
+    var yo = JF.yearOf(S, m.id, yp), day = V.year.day || yo.next || yp.to;
+    if (day < yp.from) day = yp.from; if (day > yp.to) day = yp.to;
+    var yd = JF.yearDay(yp, day), pct = yo.total ? yo.count / yo.total : 0;
+    // Progress, and whether the other parent has read today.
+    var others = S.parents.filter(function (p) { return p.id !== m.id; }).map(function (p) {
+      var po = JF.yearOf(S, p.id, yp);
+      return '<div class="row" style="gap:10px;margin-top:10px">' + av(p, 'sm') + '<span class="grow" style="font-weight:700">' + esc(p.name) + (po.count ? ' · ' + po.count + ' days' : '') + '</span>' + (po.readToday ? '<span class="tag ok">✓ Read today</span>' : '<span class="tag">Not yet today</span>') + '</div>';
+    }).join('');
+    var prog = '<div class="card"><div class="row" style="margin-bottom:8px"><b class="grow num">' + yo.count + ' of ' + yo.total + ' days</b>' + (yo.streak > 1 ? '<span class="tag ok num">🔥 ' + yo.streak + ' days in a row</span>' : '') + '</div><div class="bar green"><i style="width:' + Math.round(pct * 100) + '%"></i></div>' + others + '</div>';
+    // Missed days wait, with no red marks. Catch up opens the first one; skip moves the start to today.
+    var wait = '';
+    if (yo.waiting.length && (S.today <= yp.to)) {
+      var n = yo.waiting.length;
+      wait = '<div class="frie"><div>' + (n === 1 ? 'One day is waiting for you.' : n + ' days are waiting for you.') + ' Read them at your pace, or start fresh from today.</div><div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm" data-a="yday" data-d="' + esc(yo.waiting[0]) + '">Catch up</button><button class="btn sm alt" data-a="yskip">Skip to today</button></div></div>';
+    }
+    var nav = '<div class="row" style="gap:8px;margin-bottom:12px"><button class="btn sm alt" data-a="yday" data-d="' + esc(JF.addDays(day, -1)) + '"' + (day <= yp.from ? ' disabled' : '') + ' aria-label="Day before" style="min-width:52px;font-size:20px">‹</button>' +
+      '<div class="grow" style="text-align:center"><b>Day ' + (yd.i + 1) + '</b><div class="mute small" style="font-weight:700">' + esc(fmtDay(day, { weekday: 'long', day: 'numeric', month: 'long' })) + (day === S.today ? ', today' : '') + '</div></div>' +
+      '<button class="btn sm alt" data-a="yday" data-d="' + esc(JF.addDays(day, 1)) + '"' + (day >= yp.to ? ' disabled' : '') + ' aria-label="Next day" style="min-width:52px;font-size:20px">›</button></div>' +
+      (day !== S.today && S.today >= yp.from && S.today <= yp.to ? '<button class="quiet" data-a="yday" data-d="' + esc(S.today) + '" style="margin-top:-6px">Go to today</button>' : '');
+    var ver = bibleVer();
+    var seg = '<div class="small mute" style="font-weight:800;margin-bottom:6px">Version for my Bible app</div><div class="seg" role="radiogroup" aria-label="Version for my Bible app">' + ['MSG', 'ESV', 'NIV'].map(function (v) {
+      return '<button role="radio" aria-checked="' + (v === ver) + '" class="' + (v === ver ? 'on' : '') + '" data-a="yver" data-v="' + v + '">' + v + '</button>';
+    }).join('') + '</div>';
+    if (!V.year.open || V.year.open.day !== day) {
+      var first = yd.reads.filter(function (r) { return !yo.got(day, r.part); })[0];
+      V.year.open = { day: day }; if (first) V.year.open[first.part] = 1;
+    }
+    var labs = { ot: 'story', nt: 'doit', ps: 'pray' }, ics = { ot: '📜', nt: '✝️', ps: '🎵' };
+    var cards = yd.reads.map(function (r) {
+      var done = yo.got(day, r.part), open = !!V.year.open[r.part];
+      return '<div class="sticker ' + labs[r.part] + '"><div class="row"><span class="lab">' + ics[r.part] + ' ' + esc(JF.yearKind(r)) + '</span><span class="grow"></span>' + (done ? '<span class="tag ok">✓ Done</span>' : '') + '</div>' +
+        '<h3 style="margin:2px 0 10px;font-size:21px">' + esc(r.ref) + '</h3>' +
+        '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm alt" data-a="yread" data-v="' + r.part + '" aria-expanded="' + open + '">' + (open ? 'Hide text' : 'Read here') + '</button>' +
+        '<a class="btn sm alt" href="' + esc(JF.bibleAppLink(r.segs[0], ver)) + '" target="_blank" rel="noopener">Open in Bible app (' + ver + ')</a>' +
+        (done ? '<button class="btn sm no" data-a="yundo" data-v="' + r.part + '" data-d="' + esc(day) + '">Undo</button>' : '<button class="btn sm ok" data-a="ydone" data-v="' + r.part + '" data-d="' + esc(day) + '">Done</button>') + '</div>' +
+        (open ? readText(r) : '') + '</div>';
+    }).join('');
+    var all = yo.full(day) ? '<div class="card" style="text-align:center"><div style="font-size:40px" aria-hidden="true">🎉</div><b>Day ' + (yd.i + 1) + ' done.</b></div>' : '';
+    return '<div style="max-width:760px;margin:0 auto">' + head + prog + wait + nav + seg + cards + all + '</div>';
+  }
+  function yearMark(part, day) {
+    var yp = JF.yearFor(day), m = me(); if (!yp || !m || !isParent()) return;
+    var yo = JF.yearOf(S, m.id, yp); if (yo.got(day, part)) return;
+    ST.add('year', { plan: yp.id, m: m.id, day: day, part: part });
+    var after = JF.yearOf(S, m.id, yp); // adding re-renders, so S is already fresh
+    if (after.full(day)) { U.chime('big'); U.toast('Day ' + (JF.daysBetween(yp.from, day) + 1) + ' done'); }
+    if (V.year && V.year.open) { delete V.year.open[part]; var next = JF.yearDay(yp, day).reads.filter(function (r) { return !after.got(day, r.part); })[0]; if (next) V.year.open[next.part] = 1; }
+    render();
+  }
   function stampsFor(pl, kid, sel) {
     var self = V.bible && V.bible.self;
     return '<div class="strip" role="group" aria-label="Days of the plan">' + pl.days.map(function (d, i) {
@@ -1854,6 +1967,23 @@
     hear: function (d) { sayOnce(d.t); },
     bopen: function () { openBible(null); },
     bself: function () { if (!isParent()) return; openSelf(); },
+    yopen: function () { if (!isParent()) return; openYear(null); },
+    yback: function () { V.screen = null; V.year = null; window.scrollTo(0, 0); render(); },
+    yday: function (d) { if (!V.year) return; V.year.day = d.d; window.scrollTo(0, 0); render(); },
+    yread: function (d) { if (!V.year || !V.year.open) return; V.year.open[d.v] = V.year.open[d.v] ? 0 : 1; render(); },
+    yretry: function (d) { delete BIB[d.v]; render(); },
+    yver: function (d) { try { localStorage.setItem(verKey(), d.v); } catch (e) { U.toast('This device could not save your choice. Storage may be full or blocked.', true); } render(); },
+    ydone: function (d) { yearMark(d.v, d.d); },
+    yundo: function (d) {
+      var yp = JF.yearFor(d.d), m = me(); if (!yp || !m || !isParent()) return;
+      var list = ((S.yearBy[yp.id + '|' + m.id] || { done: {} }).done[d.d] || {})[d.v] || [];
+      list.forEach(function (e) { ST.add('rev', { e: e.id, ok: 0, why: 'Undone' }); });
+    },
+    yskip: function () {
+      var yp = JF.yearFor(S.today), m = me(); if (!yp || !m || !isParent()) return;
+      ST.add('year', { plan: yp.id, m: m.id, skip: S.today });
+      V.year.day = S.today; U.toast('Starting fresh from today'); window.scrollTo(0, 0);
+    },
     bselfsave: function (d) { var t = U.$('#deepnote'); noteSave(d.d, t ? t.value : '', false); },
     bback: function () { closeBible(); },
     bday: function (d) { hush(); V.bible.day = d.d; V.stripFix = true; window.scrollTo(0, 0); render(); },

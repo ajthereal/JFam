@@ -470,4 +470,54 @@ const t1 = JF.addDays(TODAY, -1), t2 = JF.addDays(TODAY, -2), t4 = JF.addDays(TO
 const TK = build([kid('k'), par('p'), tk(t4, 'k', ''), tk(t4, 'p', ''), tk(t2, 'k', ''), tk(t2, 'p', 'x'), tk(t1, 'k', 'first'), tk(t1, 'k', 'second'), tk(t1, 'p', ''), tk(t1, 'p', 'nice', 'k'), tk(TODAY, 'k', 'only me')]);
 ok(TK.talk[t1].by.k.d.t === 'second' && TK.talk[t1].replies.k.length === 1, 'newest answer wins, replies are kept');
 ok(JF.talkStreak(TK) === 2, 'talk streak counts nights with two sharing, ending yesterday or today, got ' + JF.talkStreak(TK));
+// yearly reading (parents)
+{
+  const W = {}; require('vm').runInNewContext(require('fs').readFileSync(__dirname + '/../js/plan-bible2027.js', 'utf8'), { window: W });
+  JF.setYear(W.JFYears[0]);
+  const yp = JF.yearFor('2027-03-10');
+  ok(yp && yp.id === 'bible2027' && yp.days.length === 365 && JF.addDays(yp.from, 364) === yp.to, 'yearly plan has 365 days, 1 Jan to 31 Dec');
+  // every chapter of the Bible is read, each verse once, in order within its track
+  const seen = {}; let dup = 0, badSeg = 0;
+  yp.days.forEach((line, i) => {
+    const yd = JF.yearDay(yp, JF.addDays(yp.from, i));
+    if (!yd || yd.reads.length !== 3 || yd.reads.some(r => !r.segs.length)) badSeg++;
+    yd.reads.forEach(r => r.segs.forEach(g => { for (let c = g.c1; c <= g.c2; c++) { const k = g.b + c + (g.v1 ? ':' + g.v1 : ''); if (seen[k]) dup++; seen[k] = 1; } }));
+    if (yd.reads[0].segs.some(g => g.b === 'PSA' || g.b === 'PRO' || Object.keys(JF.BOOKS).indexOf(g.b) >= 39)) badSeg++;
+    if (yd.reads[1].segs.some(g => Object.keys(JF.BOOKS).indexOf(g.b) < 39)) badSeg++;
+    if (yd.reads[2].segs.some(g => g.b !== 'PSA' && g.b !== 'PRO')) badSeg++;
+  });
+  const chs = {}; Object.keys(seen).forEach(k => { chs[k.replace(/:.*$/, '')] = 1; });
+  const want = Object.keys(JF.BOOKS).reduce((n, b) => n + JF.BOOKS[b].ch, 0);
+  ok(badSeg === 0 && dup === 0, 'each day has an Old Testament, a New Testament and a Psalms or Proverbs reading, nothing twice');
+  ok(Object.keys(chs).length === want && want === 1189, 'all 1189 chapters are in the plan, got ' + Object.keys(chs).length);
+  ok(JF.yearRef(JF.yearParts('GEN.1-2')) === 'Genesis 1–2' && JF.yearRef(JF.yearParts('PSA.119.1-8')) === 'Psalm 119:1–8' && JF.yearRef(JF.yearParts('AMO.8-9,OBA.1')) === 'Amos 8–9, Obadiah' && JF.yearRef(JF.yearParts('JUD.1.1-12')) === 'Jude 1–12', 'reading names read well');
+  ok(JF.bibleAppLink(JF.yearSeg('1CO.13'), 'ESV') === 'https://www.bible.com/bible/59/1CO.13.ESV' && JF.bibleAppLink(JF.yearSeg('MAT.5.1-22'), 'NIV') === 'https://www.bible.com/bible/111/MAT.5.NIV' && JF.bibleAppLink(JF.yearSeg('PSA.1'), 'XYZ').indexOf('/97/PSA.1.MSG') > 0, 'Bible app link opens the chapter in MSG, ESV or NIV (MSG by default)');
+  let yn = 0;
+  const yr = (m, day, part, dayTs) => ({ id: 'y' + (++yn), ts: JF.parseDay(dayTs || day).getTime() + 3 * 36e5, by: m, k: 'year', d: { plan: 'bible2027', m, day, part } });
+  const full = (m, day, dayTs) => ['ot', 'nt', 'ps'].map(p => yr(m, day, p, dayTs));
+  const pp = id => ({ id: 'r' + id, ts: 1, by: '', k: 'rec', d: { t: 'member', id, name: id, role: 'parent' } });
+  // AJ reads 1 and 2 Jan on time, misses 3 Jan, reads only two parts of 4 Jan; today is 5 Jan
+  const a1 = full('a', '2027-01-01'), a2 = full('a', '2027-01-02'), a4 = [yr('a', '2027-01-04', 'ot'), yr('a', '2027-01-04', 'nt')];
+  let Y = JF.build([pp('a'), pp('b')].concat(a1, a2, a4), '2027-01-05');
+  let A = JF.yearOf(Y, 'a', yp), B = JF.yearOf(Y, 'b', yp);
+  ok(A.count === 2 && A.waiting.join() === '2027-01-03,2027-01-04' && A.next === '2027-01-03', 'missed days wait, the first one is next');
+  ok(A.streak === 1 && !A.readToday, 'read yesterday, not yet today: streak 1');
+  ok(B.count === 0 && B.next === '2027-01-01' && B.waiting.length === 4, 'each parent has their own progress');
+  // AJ catches up on 3 Jan today: it counts for day 3, and today counts for the streak
+  Y = JF.build([pp('a'), pp('b')].concat(a1, a2, a4, full('a', '2027-01-03', '2027-01-05')), '2027-01-05');
+  A = JF.yearOf(Y, 'a', yp);
+  ok(A.count === 3 && A.next === '2027-01-04' && A.readToday && A.streak === 2, 'catching up counts for that day and for today');
+  // undo a part: 4 Jan is back to one part
+  const undo = { id: 'u1', ts: JF.parseDay('2027-01-05').getTime(), by: 'a', k: 'rev', d: { e: a4[1].id, ok: 0, why: 'Undone' } };
+  Y = JF.build([pp('a')].concat(a1, a2, a4, [undo]), '2027-01-05');
+  ok(!JF.yearOf(Y, 'a', yp).got('2027-01-04', 'nt') && JF.yearOf(Y, 'a', yp).got('2027-01-04', 'ot'), 'a reading can be taken back');
+  // skip to today: nothing waits, earlier days still count when read later
+  const skip = { id: 's1', ts: JF.parseDay('2027-01-05').getTime(), by: 'a', k: 'year', d: { plan: 'bible2027', m: 'a', skip: '2027-01-05' } };
+  Y = JF.build([pp('a')].concat(a1, a2, a4, [skip]), '2027-01-05');
+  A = JF.yearOf(Y, 'a', yp);
+  ok(A.waiting.length === 0 && A.next === '2027-01-05' && A.count === 2, 'skip to today: nothing waits, done days still count');
+  // streak over calendar days on which something was read
+  Y = JF.build([pp('b')].concat(full('b', '2027-01-01'), full('b', '2027-01-02'), full('b', '2027-01-03')), '2027-01-04');
+  ok(JF.yearOf(Y, 'b', yp).streak === 3 && !JF.yearOf(Y, 'b', yp).readToday, 'streak runs up to yesterday');
+}
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
