@@ -867,7 +867,7 @@
     if (!V.year || !V.year.jump) return;
     var card = /^yc-/.test(V.year.jump), el = card ? U.$('#' + V.year.jump) : U.$('[data-yv="' + V.year.jump + '"]');
     if (!el) return; // the book may still be loading; the next render tries again
-    V.year.jump = null;
+    if (!card || !el.querySelector('.ylo')) V.year.jump = null; // a card whose text is still loading gets another go once it is in
     var y = el.getBoundingClientRect().top + window.pageYOffset - (card ? 12 : 110);
     window.scrollTo(0, Math.max(0, y));
   }
@@ -901,7 +901,7 @@
   function readText(r, day) {
     var parts = r.segs.map(function (g) {
       var b = loadBook(g.b);
-      if (b.st === 'load') return '<p class="mute" style="font-weight:700">Loading ' + esc(JF.BOOKS[g.b].name) + '…</p>';
+      if (b.st === 'load') return '<p class="mute ylo" style="font-weight:700">Loading ' + esc(JF.BOOKS[g.b].name) + '…</p>';
       if (b.st === 'err') return '<div class="frie" role="alert">' + esc(b.msg) + ' <button class="btn sm alt" data-a="yretry" data-v="' + esc(g.b) + '" style="margin-top:8px">Try again</button></div>';
       var out = '', d = b.d;
       for (var c = g.c1; c <= g.c2; c++) {

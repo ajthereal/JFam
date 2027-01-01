@@ -1,4 +1,4 @@
-const V='jfam-v23';
+const V='jfam-v24';
 // Bible text never changes, so it keeps its own cache across versions and is read from there first.
 const BIB='jfam-bible-1';
 const SHELL=['./','index.html','manifest.webmanifest','css/app.css','js/core.js','js/seed.js','js/plan-dec2026.js','js/plan-dec2026-deep.js','js/plan-jan2027.js','js/plan-jan2027-deep.js','js/plan-bible2027.js','js/ui.js','js/store.js','js/app.js','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png'];
