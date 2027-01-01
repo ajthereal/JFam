@@ -519,5 +519,17 @@ ok(JF.talkStreak(TK) === 2, 'talk streak counts nights with two sharing, ending 
   // streak over calendar days on which something was read
   Y = JF.build([pp('b')].concat(full('b', '2027-01-01'), full('b', '2027-01-02'), full('b', '2027-01-03')), '2027-01-04');
   ok(JF.yearOf(Y, 'b', yp).streak === 3 && !JF.yearOf(Y, 'b', yp).readToday, 'streak runs up to yesterday');
+  // pick up where you left off
+  const sp = (m, day, part, b, c, v, t) => ({ id: 'sp' + (++yn), ts: t, by: m, k: 'year', d: { plan: 'bible2027', m, spot: 1, day, part, b, c, v } });
+  const t0 = JF.parseDay('2027-01-05').getTime();
+  Y = JF.build([pp('a'), sp('a', '2027-01-05', 'ot', 'GEN', 12, 3, t0 + 1000), sp('a', '2027-01-05', 'ot', 'GEN', 11, 20, t0 + 500)], '2027-01-05');
+  A = JF.yearOf(Y, 'a', yp);
+  ok(A.spot && A.spot.c === 12 && A.spot.v === 3 && JF.spotLabel(A.spot) === 'Genesis 12:3', 'the newest spot wins, got ' + JSON.stringify(A.spot));
+  ok(!JF.yearOf(Y, 'b', yp).spot, 'a spot is per parent');
+  Y = JF.build([pp('a'), sp('a', '2027-01-05', 'ot', 'GEN', 12, 3, t0 + 1000), yr('a', '2027-01-05', 'ot')], '2027-01-05');
+  ok(!JF.yearOf(Y, 'a', yp).spot, 'Done on that part clears the spot');
+  ok(JF.newerSpot({ ts: 5, v: 1 }, { ts: 9, v: 2 }).v === 2 && JF.newerSpot(null, { ts: 1, v: 3 }).v === 3 && JF.newerSpot({ ts: 9, v: 4 }, { ts: 2, v: 5 }).v === 4, 'the newer of this device and the synced spot wins');
+  ok(JF.spotAtStart(yp, { day: '2027-01-05', part: 'ot', b: 'GEN', c: 11, v: 1 }) && !JF.spotAtStart(yp, { day: '2027-01-05', part: 'ot', b: 'GEN', c: 11, v: 2 }) && !JF.spotAtStart(yp, { day: '2027-01-05', part: 'nt', b: 'MAT', c: 5, v: 9 }), 'the first verse of a reading is no spot');
+  ok(JF.spotLabel({ b: 'PSA', c: 23, v: 4 }) === 'Psalm 23:4' && JF.spotLabel({ b: 'JUD', c: 1, v: 4 }) === 'Jude 4', 'spot names read well');
 }
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);

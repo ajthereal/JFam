@@ -10,7 +10,8 @@
    k = 'cash'  a parent gave real money out: d = {m, c, rp, jar: 'give'|'save'|'spend'}
    k = 'jar'   a kid divided money: d = {m, give, save, spend} (coins, taken from Unsorted)
    k = 'year'  a parent's own yearly reading: d = {plan, m, day, part: 'ot'|'nt'|'ps'} one reading done,
-               or d = {plan, m, skip: day} "Skip to today": days before skip that were not done stop waiting.
+               or d = {plan, m, skip: day} "Skip to today": days before skip that were not done stop waiting,
+               or d = {plan, m, spot: 1, day, part, b, c, v} where the parent stopped reading. Newest wins; Done on that part clears it.
                A 'rev' with ok 0 on a reading takes it back.
    k = 'talk'  family time: d = {plan, day, m, t, to}. Without 'to' it is m's own answer for that day (t may be empty,
                "shared out loud"), newest wins. With 'to' it is a reply by m to member 'to', all kept.
@@ -199,14 +200,29 @@
     var v = JF.BIBLE_APP[ver] ? ver : 'MSG';
     return 'https://www.bible.com/bible/' + JF.BIBLE_APP[v] + '/' + seg.b + '.' + seg.c1 + '.' + v;
   };
+  // The newer of two saved spots (this device's copy and the synced one). Either may be null.
+  JF.newerSpot = function (a, b) { if (!a) return b || null; if (!b) return a; return (Number(b.ts) || 0) > (Number(a.ts) || 0) ? b : a; };
+  JF.sameSpot = function (a, b) { return !!a && !!b && a.day === b.day && a.part === b.part && a.b === b.b && +a.c === +b.c && +a.v === +b.v; };
+  // "Genesis 2:4", "Psalm 23:4", "Jude 4".
+  JF.spotLabel = function (sp) {
+    var bk = sp && JF.BOOKS[sp.b]; if (!bk) return '';
+    return (sp.b === 'PSA' ? 'Psalm' : bk.name) + ' ' + (bk.ch === 1 ? '' : sp.c + ':') + sp.v;
+  };
+  // A spot at the very first verse of a reading is no spot: there is nothing to pick up.
+  JF.spotAtStart = function (plan, sp) {
+    var yd = sp && JF.yearDay(plan, sp.day), r = yd && yd.reads.filter(function (x) { return x.part === sp.part; })[0], g = r && r.segs[0];
+    return !g || (g.b === sp.b && g.c1 === +sp.c && (g.v1 || 1) === +sp.v);
+  };
   // One parent's progress. 'waiting' are the plan days before today that are not done, after the last skip.
   // 'next' is the day to read now: the first waiting day, else today (or null once the plan is over and all done).
   JF.yearOf = function (S, mid, plan, today) {
     today = today || S.today;
-    var y = (plan && S.yearBy[plan.id + '|' + mid]) || { done: {}, skip: '', days: {} };
+    var y = (plan && S.yearBy[plan.id + '|' + mid]) || { done: {}, skip: '', days: {}, spot: null };
     function got(day, part) { var x = y.done[day]; return !!(x && x[part] && x[part].length); }
+    // A saved spot stops counting once that part is done.
+    function live(sp) { return sp && sp.day && !got(sp.day, sp.part) ? sp : null; }
     function full(day) { return JF.YEAR_PARTS.every(function (p) { return got(day, p); }); }
-    var out = { got: got, full: full, done: y.done, skip: y.skip, count: 0, total: plan ? plan.days.length : 0, waiting: [], next: null, streak: 0, readToday: !!y.days[today] };
+    var out = { got: got, full: full, done: y.done, skip: y.skip, count: 0, total: plan ? plan.days.length : 0, waiting: [], next: null, streak: 0, readToday: !!y.days[today], spot: live(y.spot), live: live };
     if (!plan) return out;
     var start = y.skip > plan.from ? y.skip : plan.from;
     for (var i = 0; i < plan.days.length; i++) {
@@ -427,7 +443,8 @@
     // Yearly reading: a reading is done while one of its taps is not taken back. The newest skip wins.
     S.yearBy = {};
     S.years.forEach(function (e) {
-      var d = e.d, y = S.yearBy[d.plan + '|' + d.m] || (S.yearBy[d.plan + '|' + d.m] = { done: {}, skip: '', days: {} });
+      var d = e.d, y = S.yearBy[d.plan + '|' + d.m] || (S.yearBy[d.plan + '|' + d.m] = { done: {}, skip: '', days: {}, spot: null });
+      if (d.spot) { if (d.day && d.b && d.c && d.v && JF.YEAR_PARTS.indexOf(d.part) >= 0) y.spot = { day: d.day, part: d.part, b: d.b, c: +d.c, v: +d.v, ts: e.ts }; return; }
       if (d.skip) { if (String(d.skip) > y.skip) y.skip = String(d.skip); return; }
       if (!d.day || JF.YEAR_PARTS.indexOf(d.part) < 0) return;
       var r = S.revs[e.id]; if (r && !r.d.ok) return;

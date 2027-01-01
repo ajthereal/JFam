@@ -195,6 +195,7 @@
     if (V.stripFix) { V.stripFix = false; var cur = U.$('.stamp.on'), sp = U.$('.strip'); if (cur && sp) sp.scrollLeft = cur.offsetLeft - sp.clientWidth / 2 + cur.offsetWidth / 2; }
     if (SP.on) markReading();
     if (Math.abs(window.pageYOffset - scroll) > 1) window.scrollTo(0, scroll);
+    if (V.screen === 'year' && V.year && V.year.jump) setTimeout(yearJump, 30);
   }
   ST.on(render);
   document.addEventListener('focusout', function () { setTimeout(function () { if (V.dirty && !typing()) render(); }, 60); });
@@ -595,8 +596,9 @@
   function myReadingCard() {
     var yp = JF.yearFor(S.today), out = '';
     if (yp) {
-      var yo = JF.yearOf(S, me().id, yp), sub;
-      if (yo.waiting.length) sub = 'Day ' + (JF.daysBetween(yp.from, yo.next) + 1) + ' is waiting for you';
+      var yo = JF.yearOf(S, me().id, yp), sub, sp = mySpot(yp, yo);
+      if (sp) sub = 'Pick up at ' + JF.spotLabel(sp);
+      else if (yo.waiting.length) sub = 'Day ' + (JF.daysBetween(yp.from, yo.next) + 1) + ' is waiting for you';
       else if (S.today > yp.to) sub = 'Finished. ' + yo.count + ' of ' + yo.total + ' days read.';
       else if (S.today >= yp.from && yo.full(S.today)) sub = '✓ Done today. ' + yo.count + ' of ' + yo.total + ' days.';
       else { var yd = JF.yearDay(yp, yo.next); sub = yd ? yd.reads.map(function (r) { return r.ref; }).join(', ') : ''; }
@@ -847,8 +849,56 @@
   }
   function verKey() { return 'jf-bver|' + (me() ? me().id : ''); }
   function bibleVer() { try { var v = localStorage.getItem(verKey()); return JF.BIBLE_APP[v] ? v : 'MSG'; } catch (e) { return 'MSG'; } }
-  function openYear(day) { hush(); V.screen = 'year'; V.year = { day: day || null, open: null }; window.scrollTo(0, 0); render(); }
-  function readText(r) {
+  function openYear(day) {
+    hush(); V.screen = 'year'; V.year = { day: day || null, open: null };
+    var yp = JF.yearFor(S.today), sp = !day && yp && mySpot(yp, JF.yearOf(S, me().id, yp));
+    if (sp) goSpot(sp);
+    window.scrollTo(0, 0); render();
+  }
+  /* Where a parent stopped reading. This device keeps its own copy as they scroll (no syncing on every scroll),
+     and one 'year' spot event is written when they leave the reading, so the other device can pick up there too. */
+  function spotKey(yp) { return 'jf-yspot|' + yp.id + '|' + (me() ? me().id : ''); }
+  function spotLocal(yp) { try { var v = JSON.parse(localStorage.getItem(spotKey(yp)) || 'null'); return v && v.day ? v : null; } catch (e) { return null; } }
+  function spotPut(yp, sp) { try { if (sp) localStorage.setItem(spotKey(yp), JSON.stringify(sp)); else localStorage.removeItem(spotKey(yp)); } catch (e) { /* the synced copy still works */ } }
+  function mySpot(yp, yo) { var sp = yo.live(JF.newerSpot(spotLocal(yp), yo.spot)); return sp && !JF.spotAtStart(yp, sp) ? sp : null; }
+  function vKey(sp) { return sp.part + '|' + sp.b + '|' + sp.c + '|' + sp.v; }
+  function goSpot(sp) { V.year.day = sp.day; V.year.open = { day: sp.day }; V.year.open[sp.part] = 1; V.year.jump = vKey(sp); V.year.here = vKey(sp); }
+  function yearJump() {
+    if (!V.year || !V.year.jump) return;
+    var card = /^yc-/.test(V.year.jump), el = card ? U.$('#' + V.year.jump) : U.$('[data-yv="' + V.year.jump + '"]');
+    if (!el) return; // the book may still be loading; the next render tries again
+    V.year.jump = null;
+    var y = el.getBoundingClientRect().top + window.pageYOffset - (card ? 12 : 110);
+    window.scrollTo(0, Math.max(0, y));
+  }
+  // The verse at the top of the screen is the spot.
+  var spotT = null;
+  window.addEventListener('scroll', function () {
+    if (V.screen !== 'year' || spotT) return;
+    spotT = setTimeout(function () {
+      spotT = null;
+      if (V.screen !== 'year' || !V.year || !me() || !isParent()) return;
+      var yp = JF.yearFor(V.year.day || S.today); if (!yp) return;
+      var list = U.$$('[data-yv]'), h = window.innerHeight, pick = null;
+      for (var i = 0; i < list.length; i++) { var r = list[i].getBoundingClientRect(); if (r.bottom > 100 && r.top < h) { pick = list[i]; break; } }
+      if (!pick) return;
+      var p = pick.getAttribute('data-yv').split('|'), day = pick.getAttribute('data-day');
+      var sp = { day: day, part: p[0], b: p[1], c: +p[2], v: +p[3], ts: Date.now() };
+      var old = spotLocal(yp); if (JF.sameSpot(old, sp)) return;
+      spotPut(yp, sp);
+    }, 400);
+  }, { passive: true });
+  // Leaving the reading: write one event if the spot moved since the synced one.
+  function flushSpot() {
+    if (V.screen !== 'year' || !me() || !isParent()) return;
+    var yp = JF.yearFor(S.today); if (!yp) return;
+    var yo = JF.yearOf(S, me().id, yp), loc = spotLocal(yp);
+    if (!loc || !yo.live(loc) || JF.sameSpot(loc, yo.spot) || (yo.spot && yo.spot.ts >= loc.ts)) return;
+    ST.add('year', { plan: yp.id, m: me().id, spot: 1, day: loc.day, part: loc.part, b: loc.b, c: loc.c, v: loc.v });
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flushSpot(); });
+  window.addEventListener('pagehide', flushSpot);
+  function readText(r, day) {
     var parts = r.segs.map(function (g) {
       var b = loadBook(g.b);
       if (b.st === 'load') return '<p class="mute" style="font-weight:700">Loading ' + esc(JF.BOOKS[g.b].name) + '…</p>';
@@ -860,12 +910,16 @@
         for (var v = v1; v <= v2; v++) {
           var h = d.h && d.h[c + ':' + v];
           if (h) out += '<p style="font-style:italic;font-size:15px;color:var(--mute)">' + esc(h) + '</p>';
-          if (vs[v - 1]) out += '<p><sup>' + v + '</sup>' + esc(vs[v - 1]) + '</p>';
+          var vk = r.part + '|' + g.b + '|' + c + '|' + v;
+          if (vs[v - 1]) out += '<p data-yv="' + vk + '" data-day="' + esc(day) + '"' + (V.year && V.year.here === vk ? ' class="yhere"' : '') + '><sup>' + v + '</sup>' + esc(vs[v - 1]) + '</p>';
         }
       }
       return out;
     }).join('');
-    return '<div class="passage" style="box-shadow:none;padding:6px 0 0;margin:10px 0 0"><div class="ph"><span>World English Bible</span></div>' + parts + '</div>';
+    // A Done at the end too, so finishing needs no scroll back up.
+    var yp = JF.yearFor(day), end = yp && !JF.yearOf(S, me().id, yp).got(day, r.part) && r.segs.every(function (g) { return (BIB[g.b] || {}).st === 'ok'; })
+      ? '<button class="btn ok wide" data-a="ydone" data-v="' + r.part + '" data-d="' + esc(day) + '" style="margin-top:6px">Done with ' + esc(r.ref) + '</button>' : '';
+    return '<div class="passage" style="box-shadow:none;padding:6px 0 0;margin:10px 0 0"><div class="ph"><span>World English Bible</span></div>' + parts + '</div>' + end;
   }
   function yearScreen() {
     var m = me(), yp = JF.yearFor(S.today);
@@ -886,6 +940,8 @@
       var n = yo.waiting.length;
       wait = '<div class="frie"><div>' + (n === 1 ? 'One day is waiting for you.' : n + ' days are waiting for you.') + ' Read them at your pace, or start fresh from today.</div><div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm" data-a="yday" data-d="' + esc(yo.waiting[0]) + '">Catch up</button><button class="btn sm alt" data-a="yskip">Skip to today</button></div></div>';
     }
+    var sp = mySpot(yp, yo);
+    if (sp) wait = '<div class="frie row" style="gap:10px"><span class="grow">📍 Pick up at ' + esc(JF.spotLabel(sp)) + (sp.day !== day ? ', day ' + (JF.daysBetween(yp.from, sp.day) + 1) : '') + '</span><button class="btn sm" data-a="yjump">Go there</button></div>' + wait;
     var nav = '<div class="row" style="gap:8px;margin-bottom:12px"><button class="btn sm alt" data-a="yday" data-d="' + esc(JF.addDays(day, -1)) + '"' + (day <= yp.from ? ' disabled' : '') + ' aria-label="Day before" style="min-width:52px;font-size:20px">‹</button>' +
       '<div class="grow" style="text-align:center"><b>Day ' + (yd.i + 1) + '</b><div class="mute small" style="font-weight:700">' + esc(fmtDay(day, { weekday: 'long', day: 'numeric', month: 'long' })) + (day === S.today ? ', today' : '') + '</div></div>' +
       '<button class="btn sm alt" data-a="yday" data-d="' + esc(JF.addDays(day, 1)) + '"' + (day >= yp.to ? ' disabled' : '') + ' aria-label="Next day" style="min-width:52px;font-size:20px">›</button></div>' +
@@ -901,14 +957,14 @@
     var labs = { ot: 'story', nt: 'doit', ps: 'pray' }, ics = { ot: '📜', nt: '✝️', ps: '🎵' };
     var cards = yd.reads.map(function (r) {
       var done = yo.got(day, r.part), open = !!V.year.open[r.part];
-      return '<div class="sticker ' + labs[r.part] + '"><div class="row"><span class="lab">' + ics[r.part] + ' ' + esc(JF.yearKind(r)) + '</span><span class="grow"></span>' + (done ? '<span class="tag ok">✓ Done</span>' : '') + '</div>' +
+      return '<div class="sticker ' + labs[r.part] + '" id="yc-' + r.part + '"><div class="row"><span class="lab">' + ics[r.part] + ' ' + esc(JF.yearKind(r)) + '</span><span class="grow"></span>' + (done ? '<span class="tag ok">✓ Done</span>' : '') + '</div>' +
         '<h3 style="margin:2px 0 10px;font-size:21px">' + esc(r.ref) + '</h3>' +
         '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm alt" data-a="yread" data-v="' + r.part + '" aria-expanded="' + open + '">' + (open ? 'Hide text' : 'Read here') + '</button>' +
         '<a class="btn sm alt" href="' + esc(JF.bibleAppLink(r.segs[0], ver)) + '" target="_blank" rel="noopener">Open in Bible app (' + ver + ')</a>' +
         (done ? '<button class="btn sm no" data-a="yundo" data-v="' + r.part + '" data-d="' + esc(day) + '">Undo</button>' : '<button class="btn sm ok" data-a="ydone" data-v="' + r.part + '" data-d="' + esc(day) + '">Done</button>') + '</div>' +
-        (open ? readText(r) : '') + '</div>';
+        (open ? readText(r, day) : '') + '</div>';
     }).join('');
-    var all = yo.full(day) ? '<div class="card" style="text-align:center"><div style="font-size:40px" aria-hidden="true">🎉</div><b>Day ' + (yd.i + 1) + ' done.</b></div>' : '';
+    var all = yo.full(day) ? '<div class="card" id="yc-all" style="text-align:center"><div style="font-size:40px" aria-hidden="true">🎉</div><b>Day ' + (yd.i + 1) + ' done.</b></div>' : '';
     return '<div style="max-width:760px;margin:0 auto">' + head + prog + wait + nav + seg + cards + all + '</div>';
   }
   function yearMark(part, day) {
@@ -917,7 +973,8 @@
     ST.add('year', { plan: yp.id, m: m.id, day: day, part: part });
     var after = JF.yearOf(S, m.id, yp); // adding re-renders, so S is already fresh
     if (after.full(day)) { U.chime('big'); U.toast('Day ' + (JF.daysBetween(yp.from, day) + 1) + ' done'); }
-    if (V.year && V.year.open) { delete V.year.open[part]; var next = JF.yearDay(yp, day).reads.filter(function (r) { return !after.got(day, r.part); })[0]; if (next) V.year.open[next.part] = 1; }
+    // Close the finished part and move on to the next one (or to the "day done" card).
+    if (V.year && V.year.open) { delete V.year.open[part]; var next = JF.yearDay(yp, day).reads.filter(function (r) { return !after.got(day, r.part); })[0]; if (next) V.year.open[next.part] = 1; V.year.jump = next ? 'yc-' + next.part : 'yc-all'; }
     render();
   }
   function stampsFor(pl, kid, sel) {
@@ -1968,12 +2025,21 @@
     bopen: function () { openBible(null); },
     bself: function () { if (!isParent()) return; openSelf(); },
     yopen: function () { if (!isParent()) return; openYear(null); },
-    yback: function () { V.screen = null; V.year = null; window.scrollTo(0, 0); render(); },
+    yjump: function () {
+      var yp = JF.yearFor(S.today), sp = yp && mySpot(yp, JF.yearOf(S, me().id, yp)); if (!sp) return;
+      goSpot(sp); render();
+    },
+    yback: function () { flushSpot(); V.screen = null; V.year = null; window.scrollTo(0, 0); render(); },
     yday: function (d) { if (!V.year) return; V.year.day = d.d; window.scrollTo(0, 0); render(); },
     yread: function (d) { if (!V.year || !V.year.open) return; V.year.open[d.v] = V.year.open[d.v] ? 0 : 1; render(); },
     yretry: function (d) { delete BIB[d.v]; render(); },
     yver: function (d) { try { localStorage.setItem(verKey(), d.v); } catch (e) { U.toast('This device could not save your choice. Storage may be full or blocked.', true); } render(); },
-    ydone: function (d) { yearMark(d.v, d.d); },
+    ydone: function (d) {
+      var yp = JF.yearFor(d.d), loc = yp && spotLocal(yp);
+      if (loc && loc.day === d.d && loc.part === d.v) spotPut(yp, null); // finishing a part clears its spot
+      if (V.year && V.year.here && V.year.here.indexOf(d.v + '|') === 0) V.year.here = null;
+      yearMark(d.v, d.d);
+    },
     yundo: function (d) {
       var yp = JF.yearFor(d.d), m = me(); if (!yp || !m || !isParent()) return;
       var list = ((S.yearBy[yp.id + '|' + m.id] || { done: {} }).done[d.d] || {})[d.v] || [];
